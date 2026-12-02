@@ -20,6 +20,7 @@ import { getDefaults } from '../params';
 import type { ReportModel } from '../model/schema';
 import { archetypeFor } from './finance';
 import { inputBlocked } from './input-sanity';
+import { computeDecisionRobustness } from './decision-robustness';
 
 export type RentEquivalent =
   | { type: 'free_rent_month'; value: number; amortize_months: number }
@@ -150,4 +151,16 @@ export function backfillRentCeiling<M extends ReportModel>(model: M): M {
     asking_rent_usd: rentBlocked ? null : (model.input.rent_usd ?? null),
   });
   return { ...model, value_modules: { ...(model.value_modules ?? {}), rent_ceiling } };
+}
+
+/**
+ * Every value module a stored model may be missing, derived on read: the rent
+ * ceiling (v4 S1) and the decision-robustness view (v4 §2.7). Both are pure
+ * arithmetic on fields every stored model carries.
+ */
+export function backfillValueModules<M extends ReportModel>(model: M): M {
+  const withRent = backfillRentCeiling(model);
+  if (withRent.value_modules?.robustness) return withRent;
+  if (!withRent.score?.dimensions?.length || !withRent.finance) return withRent;
+  return { ...withRent, value_modules: { ...withRent.value_modules, robustness: computeDecisionRobustness(withRent) } };
 }

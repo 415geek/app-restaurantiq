@@ -51,7 +51,7 @@ function assertSpanish(s: string, label: string) {
 
 test('paywall locked items: every locale gets its own seven lines (v4 adds the rent ceiling), Spanish is not English or Chinese', () => {
   for (const lang of LOCALES) {
-    assert.equal(getIqPaywallLockedItems(lang).length, 7, lang);
+    assert.equal(getIqPaywallLockedItems(lang).length, 8, lang);
   }
   const en = getIqPaywallLockedItems('en');
   const es = getIqPaywallLockedItems('es');

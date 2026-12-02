@@ -162,6 +162,54 @@ function backfillCounts(c: {
 }
 
 /** v4 §2.1: the rent ceiling — see lib/iq/engines/rent-ceiling.ts. */
+/** v4 §2.7: decision robustness — weight sensitivity, flip points, stress rows, evidence grades. */
+const verdictEnum = z.enum(['GO', 'CONDITIONAL_GO', 'NO_GO', 'INSUFFICIENT_DATA']);
+const evidenceGradeEnum = z.enum(['VERIFIED', 'REPORTED', 'ESTIMATED', 'INFERRED', 'UNKNOWN']);
+const flipPointSchema = z.object({ value: z.number(), multiple: z.number(), verdict: verdictEnum });
+export const robustnessSchema = z.object({
+  verdict: verdictEnum,
+  total: z.number(),
+  cap: verdictEnum,
+  completeness: z.number(),
+  schemes: z.array(
+    z.object({
+      id: z.enum(['default', 'demand_led', 'finance_led', 'competition_led', 'equal']),
+      weights: z.record(z.string(), z.number()),
+      total: z.number(),
+      verdict: verdictEnum,
+    }),
+  ),
+  verdict_stable: z.boolean(),
+  stable_count: z.number(),
+  scheme_count: z.number(),
+  total_min: z.number(),
+  total_max: z.number(),
+  drivers: z.array(
+    z.object({
+      id: z.enum(['captured_demand', 'rent', 'non_rent_fixed']),
+      grade: evidenceGradeEnum,
+      current: nullableNum,
+      down: flipPointSchema.nullable(),
+      up: flipPointSchema.nullable(),
+    }),
+  ),
+  evidence: z.array(z.object({ id: z.enum(['population', 'competitors', 'rent', 'captured_demand', 'breakeven', 'verdict']), grade: evidenceGradeEnum })),
+  stress: z.array(
+    z.object({
+      id: z.enum(['base', 'revenue_minus_10', 'revenue_minus_20', 'revenue_minus_30', 'cogs_up', 'labor_up', 'rent_up']),
+      shock: z.number(),
+      monthly_revenue: z.number(),
+      breakeven_monthly: z.number(),
+      monthly_profit: z.number(),
+      covers_breakeven: z.boolean(),
+    }),
+  ),
+  min_orders_day: nullableNum,
+  base_orders_day: nullableNum,
+  reserve_months: z.number(),
+  reserve_usd: nullableNum,
+});
+
 export const rentCeilingSchema = z.object({
   basis: z.enum(['pessimistic', 'base']),
   demand_lo: z.number(),
@@ -515,8 +563,9 @@ const reportModelShape = z.object({
   value_modules: z
     .object({
       rent_ceiling: rentCeilingSchema.nullable().default(null),
+      robustness: robustnessSchema.nullable().default(null),
     })
-    .default({ rent_ceiling: null }),
+    .default({ rent_ceiling: null, robustness: null }),
 });
 
 export type ReportModel = z.infer<typeof reportModelShape>;

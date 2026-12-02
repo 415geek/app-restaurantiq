@@ -36,6 +36,7 @@ import { computeConceptShare, type DemandBasis } from './engines/cuisine-share';
 import { computeHuff, lunchAudienceFor, type HuffCompetitor, type HuffResult } from './engines/demand-huff';
 import { checkInputSanity, inputBlocked } from './engines/input-sanity';
 import { computeRentCeiling } from './engines/rent-ceiling';
+import { computeDecisionRobustness } from './engines/decision-robustness';
 import { computeFinance } from './engines/finance';
 import { computeRisks } from './engines/risk';
 import { computeTradeArea, primaryRingFor, RING_ORDER, type BlockGroupInput, type RingInput, type TradeAreaResult } from './engines/trade-area';
@@ -718,7 +719,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     narrative: {},
     input_sanity,
     // v4 §2.1: the negotiation number. Additive — reads the finance model, changes nothing above.
-    value_modules: { rent_ceiling: computeRentCeiling({ cuisine: site.cuisine, finance, captured_monthly_usd: huff.captured_monthly_usd, asking_rent_usd: rentBlocked ? null : site.rent_usd }) },
+    value_modules: { rent_ceiling: computeRentCeiling({ cuisine: site.cuisine, finance, captured_monthly_usd: huff.captured_monthly_usd, asking_rent_usd: rentBlocked ? null : site.rent_usd }), robustness: null },
   };
   const risks = computeRisks({ ...partial, dev_projects: bundle.dev?.data?.projects.length ?? 0 });
   const model = parseReportModel({ ...partial, risks });
@@ -731,6 +732,9 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
   // report could call itself a preliminary edition on one page and GO on the
   // cover. The conclusion is the only verdict there is.
   model.score.verdict = model.conclusion.verdict;
+  // v4 §2.7: the red-team view of that verdict — weight sensitivity, flip
+  // points, stress rows. Reads the frozen score and the evidence gate; additive.
+  model.value_modules.robustness = computeDecisionRobustness(model);
   return { model, bundle, ctx, intermediates: { trade_area: tradeArea, competitors, huff, cuisine_share: share } };
 }
 

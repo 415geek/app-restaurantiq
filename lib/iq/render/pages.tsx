@@ -29,6 +29,7 @@ import {
   ListChecks,
   MapPin,
   ShieldAlert,
+  Scale,
   Store,
   Target,
   Users,
@@ -107,6 +108,7 @@ const PAGE_ICON: Record<PageId, IconType> = {
   page_10: Calculator,
   page_11: Gauge,
   page_12: ShieldAlert,
+  page_robust: Scale,
   page_13: ListChecks,
   page_14: Database,
   page_15: Flag,
@@ -127,6 +129,7 @@ const SUBTITLE_EN: Record<PageId, string> = {
   page_10: 'Financial Model · cost base, break-even, scenarios and sensitivity',
   page_11: 'Cuisine Fit Score · six weighted dimensions and the verdict',
   page_12: 'Risk Register · probability × impact with triggers and hedges',
+  page_robust: 'Decision Robustness · does the verdict survive other weightings, what would overturn it, and what stress does to the base case',
   page_13: 'Pre-lease Checklist & 90-day Plan · what to settle before signing',
   page_14: 'Method & Sources · data lineage, formulas, parameters and disclaimer',
   page_15: 'Summary · verdict, the three deciding numbers, must-dos and next steps',
@@ -502,6 +505,18 @@ function Page2({ model, lang }: PageProps) {
   if (rc) {
     const gap = rc.gap_monthly != null && rc.gap_monthly > 0 && rc.gap_lease != null ? fill(S.pRent.valueRentGap, { gap: F.usd(rc.gap_monthly), total: F.usd(rc.gap_lease) }) : '';
     valueLines.push(fill(S.pRent.valueRent, { safe: F.usd(rc.safe) }) + gap);
+  }
+  const rb = m.value_modules?.robustness ?? null;
+  if (rb) {
+    // One line: weight stability + the flip point that would change the verdict (v4 §2.7).
+    const dd = rb.drivers.find((d) => d.id === 'captured_demand');
+    const flip = dd?.up
+      ? fill(S.pRobust.valueFlipUp, { value: F.usd(dd.up.value), verdict: S.verdict[dd.up.verdict].label })
+      : dd?.down
+        ? fill(S.pRobust.valueFlipDown, { value: F.usd(dd.down.value), verdict: S.verdict[dd.down.verdict].label })
+        : '';
+    const stable = rb.verdict_stable ? fill(S.pRobust.valueStable, { total: rb.scheme_count }) : fill(S.pRobust.valueSensitive, { n: rb.stable_count, total: rb.scheme_count });
+    valueLines.push(flip ? `${stable}${S.pRobust.valueJoin}${flip}` : stable);
   }
   if (conds[0]) valueLines.push(fill(S.pRent.valueCondition, { text: c.field(conds[0].text_zh, conds[0].text_en) }));
   else if (risks[0]) valueLines.push(fill(S.pRent.valueRisk, { text: c.field(risks[0].risk_zh, risks[0].risk_en) }));
@@ -1629,6 +1644,154 @@ function unquantifiedRisks(m: ReportModel) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 14 · Decision robustness (v4 §2.7)                                   */
+/* ------------------------------------------------------------------ */
+function PageRobust({ model, lang }: PageProps) {
+  const c = ctxOf(model, lang);
+  const { S, F } = c;
+  const m = model;
+  const T = S.pRobust;
+  const r = m.value_modules?.robustness ?? null;
+  const vw = (v: ReportModel['score']['verdict']) => S.verdict[v].label;
+  const dimLabel = (id: string) => {
+    const d = m.score.dimensions.find((x) => x.id === id);
+    return d ? c.field(d.label_zh, d.label_en) : id;
+  };
+  const RANK: Record<string, number> = { INSUFFICIENT_DATA: -1, NO_GO: 0, CONDITIONAL_GO: 1, GO: 2 };
+  const flipCell = (d: NonNullable<typeof r>['drivers'][number], dir: 'down' | 'up') => {
+    const fp = d[dir];
+    if (fp) {
+      const mult = fill(T.flipMultiple, { multiple: F.num(fp.multiple, 2) });
+      return `${fill(T.flipAt, { value: F.usd(fp.value), verdict: vw(fp.verdict) })}${mult.startsWith('（') ? '' : ' '}${mult}`;
+    }
+    if (d.id === 'rent' && d.grade === 'UNKNOWN') return T.flipNoRent;
+    if (d.current == null) return S.na;
+    if (dir === 'down' && RANK[r!.verdict] <= 0) return T.flipFloor;
+    if (dir === 'up' && (r!.verdict === 'GO' || RANK[r!.verdict] >= RANK[r!.cap])) return T.flipCeiling;
+    return T.flipNone;
+  };
+  return (
+    <PageShell c={c} model={m} pageId="page_robust" chips={<SourceChips model={m} ids={['D12']} model_labels={[T.chip]} lang={c.lang} />}>
+      {!r ? (
+        <div className="panel">{T.unavailable}</div>
+      ) : (
+        <>
+          {!r.verdict_stable || RANK[r.cap] < 2 ? (
+            /* The stable, uncapped case is already the title and the closing paragraph; the panel appears only when there is a caveat. */
+            <div className={`panel rent-callout robust-lead ${r.verdict_stable ? 'robust-stable' : 'robust-sensitive'}`}>
+              <p className="rent-lead">
+                {fill(r.verdict_stable ? T.stableLead : T.sensitiveLead, { n: r.stable_count, total: r.scheme_count, verdict: vw(r.verdict), min: F.num(r.total_min, 1), max: F.num(r.total_max, 1) })}
+              </p>
+              {RANK[r.cap] < 2 ? <p className="rent-sub">{fill(T.capNote, { completeness: r.completeness, cap: vw(r.cap) })}</p> : null}
+            </div>
+          ) : null}
+
+          <h2 className="h2">{T.schemesHead}</h2>
+          <table className="data-table robust-table">
+            <thead>
+              <tr>
+                <th>{T.colScheme}</th>
+                <th className="weights-head">{T.colWeights}</th>
+                <th className="num">{T.colTotal}</th>
+                <th>{T.colVerdict}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.schemes.map((sc) => (
+                <tr key={sc.id} className={sc.id === 'default' ? 'robust-current' : undefined}>
+                  <th>{T.scheme[sc.id]}</th>
+                  <td className="weights">{m.score.dimensions.map((d) => String(sc.weights[d.id] ?? 0)).join(' / ')}</td>
+                  <td className="num">{F.num(sc.total, 1)}</td>
+                  <td>
+                    <span className="robust-verdict" data-verdict={sc.verdict}>
+                      {vw(sc.verdict)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="table-note robust-order">{`${T.colWeights}: ${m.score.dimensions.map((d) => dimLabel(d.id)).join(' / ')}`}</p>
+
+          <h2 className="h2">{T.flipHead}</h2>
+          <table className="data-table robust-table">
+            <thead>
+              <tr>
+                <th>{T.colDriver}</th>
+                <th>{T.colGrade}</th>
+                <th className="num">{T.colCurrent}</th>
+                <th>{T.colDown}</th>
+                <th>{T.colUp}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.drivers.map((d) => (
+                <tr key={d.id}>
+                  <th>{T.driver[d.id]}</th>
+                  <td>
+                    <span className="robust-grade">{T.grade[d.grade]}</span>
+                  </td>
+                  <td className="num">{d.current == null ? S.na : F.usd(d.current)}</td>
+                  <td className="flip">{flipCell(d, 'down')}</td>
+                  <td className="flip">{flipCell(d, 'up')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {r.stress.length > 0 ? (
+            <>
+              <h2 className="h2">{T.stressHead}</h2>
+              <table className="data-table robust-table">
+                <thead>
+                  <tr>
+                    <th>{T.colScenario}</th>
+                    <th className="num">{T.colRevenue}</th>
+                    <th className="num">{T.colBreakeven}</th>
+                    <th className="num">{T.colProfit}</th>
+                    <th>{T.colCovers}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.stress.map((st) => (
+                    <tr key={st.id} className={st.id === 'base' ? 'robust-current' : undefined}>
+                      <th>{T.stress[st.id]}</th>
+                      <td className="num">{F.usd(st.monthly_revenue)}</td>
+                      <td className="num">{F.usd(st.breakeven_monthly)}</td>
+                      <td className={`num${st.monthly_profit < 0 ? ' neg' : ''}`}>{st.monthly_profit < 0 ? `−${F.usd(-st.monthly_profit)}` : F.usd(st.monthly_profit)}</td>
+                      <td>{st.covers_breakeven ? T.yes : T.no}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : null}
+
+          <div className="robust-kpis">
+            <p>
+              {[
+                r.min_orders_day != null && r.base_orders_day != null ? fill(T.orders, { min: F.int(r.min_orders_day), base: F.int(r.base_orders_day) }) : null,
+                r.reserve_usd != null ? fill(T.reserve, { months: String(r.reserve_months), usd: F.usd(r.reserve_usd) }) : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+          </div>
+          <div className="robust-evidence">
+            <span>{T.evidenceHead}:</span>
+            {r.evidence.map((e) => (
+              <span key={e.id}>
+                {T.evidence[e.id]} <span className="robust-grade">{T.grade[e.grade]}</span>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </PageShell>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* 13 · Pre-lease checklist + 90-day plan                                */
 /* ------------------------------------------------------------------ */
 function Page13({ model, lang }: PageProps) {
@@ -1940,6 +2103,7 @@ export const PAGE_COMPONENTS: Record<PageId, ComponentType<PageProps>> = {
   page_10: Page10,
   page_11: Page11,
   page_12: Page12,
+  page_robust: PageRobust,
   page_13: Page13,
   page_14: Page14,
   page_15: Page15,

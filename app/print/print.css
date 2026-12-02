@@ -870,10 +870,43 @@ strong {
 .twin-wrap {
   margin-bottom: 6pt;
 }
-.twin-wrap svg {
+.twin-wrap svg,
+.page-body .twin-wrap svg[viewBox] {
   display: block;
-  width: 100%;
-  height: auto;
+  width: auto;
+  height: 104px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+/* The executive summary carries the value block (v4 §3) and the robustness line (§2.7); the three panels take a slightly smaller face so the page keeps its clearance in every language. */
+.page[data-page-id='page_2'] .three-col {
+  font-size: 8.8pt;
+  line-height: 1.3;
+}
+.page[data-page-id='page_2'] .three-col .tight-list {
+  font-size: 8.8pt;
+  line-height: 1.3;
+}
+/* The supports column: label and value stack instead of sharing one row, so a long Spanish or English label stops forcing four-line wraps. */
+.page[data-page-id='page_2'] .three-col .tight-list li {
+  display: block;
+}
+.page[data-page-id='page_2'] .three-col .tight-list .li-head {
+  display: block;
+  max-width: none;
+}
+.page[data-page-id='page_2'] .three-col .tight-list li .dot {
+  display: inline-block;
+  margin-right: 4pt;
+}
+.page[data-page-id='page_2'] .xref {
+  margin-top: 2pt;
+}
+.page[data-page-id='page_2'] .three-col .tight-list li {
+  margin-bottom: 1.5pt;
+}
+.page[data-page-id='page_2'] .summary-top {
+  margin-bottom: 6pt;
 }
 
 /* ---------- map ---------- */
@@ -1345,20 +1378,114 @@ strong {
 }
 /* v4 §3 "what this report did for you" — compact, two columns, sits under the verdict row */
 .value-block {
-  margin: 0 0 6pt;
-  padding: 5pt 8pt;
+  margin: 0 0 5pt;
+  padding: 4pt 7pt 3pt;
   border: 1px solid var(--rule);
   background: var(--panel);
 }
 .value-list {
-  margin: 2pt 0 0;
-  padding: 0 0 0 12pt;
+  margin: 1pt 0 0;
+  padding: 0 0 0 11pt;
   columns: 2;
-  column-gap: 14pt;
-  font-size: 8.5pt;
-  line-height: 1.35;
+  column-gap: 12pt;
+  font-size: 8.2pt;
+  line-height: 1.3;
 }
 .value-list li {
   break-inside: avoid;
   margin-bottom: 1.5pt;
+}
+
+/* v4 §2.7 decision robustness page */
+.robust-lead.robust-stable {
+  border-left: 3px solid var(--green-ink);
+}
+.robust-lead.robust-sensitive {
+  border-left: 3px solid var(--red);
+}
+.page[data-page-id='page_robust'] .h2 {
+  margin: 6pt 0 3pt;
+}
+.robust-table {
+  font-size: 8.8pt;
+  line-height: 1.25;
+}
+.robust-table th,
+.robust-table td {
+  padding: 2.2pt 4pt;
+}
+.robust-table th:first-child {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.robust-table tr.robust-current td,
+.robust-table tr.robust-current th {
+  font-weight: 700;
+  background: var(--panel);
+}
+.robust-table td.weights {
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.robust-table thead th.weights-head {
+  font-weight: 500;
+  color: var(--muted);
+}
+.robust-table td.neg {
+  color: var(--red);
+}
+.robust-verdict {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.robust-verdict[data-verdict='GO'] {
+  color: var(--green-ink);
+}
+.robust-verdict[data-verdict='CONDITIONAL_GO'] {
+  color: var(--amber-ink);
+}
+.robust-verdict[data-verdict='NO_GO'] {
+  color: var(--red);
+}
+.robust-order {
+  margin: 1pt 0 0;
+}
+.robust-lead .rent-lead {
+  font-size: 10pt;
+}
+.robust-table td.flip {
+  white-space: nowrap;
+}
+.robust-table th.num,
+.robust-table td.num {
+  padding-right: 6pt;
+}
+.robust-grade {
+  display: inline-block;
+  padding: 0 5pt;
+  border: 1px solid var(--rule);
+  border-radius: 9pt;
+  font-size: 7.8pt;
+  line-height: 12pt;
+  white-space: nowrap;
+}
+.robust-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3pt 9pt;
+  margin: 2pt 0 2pt;
+  font-size: 8.8pt;
+}
+.robust-evidence span {
+  white-space: nowrap;
+}
+.robust-kpis {
+  margin: 5pt 0 0;
+  font-size: 9.2pt;
+}
+.robust-kpis p {
+  margin: 0 0 1.5pt;
 }

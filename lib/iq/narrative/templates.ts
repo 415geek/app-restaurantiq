@@ -19,7 +19,7 @@ import { localizedField, plainEn, plainEs, plainZh } from './plain';
 
 export { hasCjk, localizedField, plainEn, plainEs, plainText, plainZh } from './plain';
 
-export type PageId = `page_${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15}` | 'page_rent';
+export type PageId = `page_${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15}` | 'page_rent' | 'page_robust';
 
 export const PAGES: Array<{ id: PageId; n: number; zh: string; en: string; es: string; fragment: string[] }> = [
   { id: 'page_1', n: 1, zh: '报告概览', en: 'At a Glance', es: 'Resumen rápido', fragment: ['meta', 'input', 'score.total', 'score.verdict', 'confidence.total'] },
@@ -36,9 +36,11 @@ export const PAGES: Array<{ id: PageId; n: number; zh: string; en: string; es: s
   { id: 'page_10', n: 11, zh: '财务模型', en: 'Financial Model', es: 'Modelo financiero', fragment: ['finance', 'input.rent_usd', 'input.seats'] },
   { id: 'page_11', n: 12, zh: '菜系匹配评分', en: 'Cuisine Fit Score', es: 'Puntuación de encaje', fragment: ['score.total', 'score.verdict', 'score.dimensions', 'score.conditions'] },
   { id: 'page_12', n: 13, zh: '风险登记', en: 'Risk Register', es: 'Registro de riesgos', fragment: ['risks', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'demand.coverage_ratio', 'finance.scenarios', 'finance.safety_monthly', 'finance.breakeven_monthly', 'finance.sensitivity'] },
-  { id: 'page_13', n: 14, zh: '签约核查与 90 天计划', en: 'Pre-lease Checklist & 90-day Plan', es: 'Lista previa al contrato y plan de 90 días', fragment: ['score.conditions', 'finance.inputs_missing', 'input'] },
-  { id: 'page_14', n: 15, zh: '方法与数据来源', en: 'Method & Sources', es: 'Método y fuentes', fragment: ['sources', 'meta', 'confidence', 'demand.cuisine_share_method', 'finance.method'] },
-  { id: 'page_15', n: 16, zh: '总结与建议', en: 'Summary', es: 'Conclusiones y recomendaciones', fragment: ['score', 'demand.coverage_ratio', 'demand.captured_monthly_usd', 'finance.breakeven_monthly', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'finance.max_rent_for_10pct_usd', 'finance.inputs_missing', 'risks', 'input'] },
+  // v4 §2.7: the red-team view of the verdict sits right after the risk register.
+  { id: 'page_robust', n: 14, zh: '决策稳健性', en: 'Decision Robustness', es: 'Solidez de la decisión', fragment: ['value_modules.robustness', 'score.total', 'score.verdict', 'confidence.total'] },
+  { id: 'page_13', n: 15, zh: '签约核查与 90 天计划', en: 'Pre-lease Checklist & 90-day Plan', es: 'Lista previa al contrato y plan de 90 días', fragment: ['score.conditions', 'finance.inputs_missing', 'input'] },
+  { id: 'page_14', n: 16, zh: '方法与数据来源', en: 'Method & Sources', es: 'Método y fuentes', fragment: ['sources', 'meta', 'confidence', 'demand.cuisine_share_method', 'finance.method'] },
+  { id: 'page_15', n: 17, zh: '总结与建议', en: 'Summary', es: 'Conclusiones y recomendaciones', fragment: ['score', 'demand.coverage_ratio', 'demand.captured_monthly_usd', 'finance.breakeven_monthly', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'finance.max_rent_for_10pct_usd', 'finance.inputs_missing', 'risks', 'input'] },
 ];
 
 /** Occupancy-cost warning line (rent ÷ revenue) the conditions and summaries quote as "10%". */
@@ -424,6 +426,26 @@ function templateZh(m: ReportModel, page: PageId): Narrative {
         refs: [...m.risks.slice(0, 5).map((_, i) => `risks.${i}`), ...(safe ? ['finance.scenarios', 'finance.sensitivity'] : [])],
       };
     }
+    case 'page_robust': {
+      const r = m.value_modules?.robustness ?? null;
+      if (!r) return { title: '决策稳健性暂无法计算', body: '模型没有可测试的评分，稳健性检查不显示 [src:value_modules.robustness]。', refs: ['value_modules.robustness'] };
+      const vw = VERDICT_ZH[r.verdict];
+      const schemes = r.verdict_stable
+        ? `换用 ${r.scheme_count} 套权重重新打分，结论都是「${vw}」，综合分在 ${r.total_min}–${r.total_max} 之间 [src:value_modules.robustness.schemes]`
+        : `${r.scheme_count} 套权重里只有 ${r.stable_count} 套得出「${vw}」，综合分在 ${r.total_min}–${r.total_max} 之间 [src:value_modules.robustness.schemes]，结论对权重敏感`;
+      const d = r.drivers.find((x) => x.id === 'captured_demand');
+      const flip = d?.up
+        ? `捕获需求要达到 ${fmtUsd(d.up.value)}/月（现在的 ${d.up.multiple} 倍）才会升为「${VERDICT_ZH[d.up.verdict]}」 [src:value_modules.robustness.drivers]`
+        : d?.down
+          ? `捕获需求跌到 ${fmtUsd(d.down.value)}/月以下，结论就会降为「${VERDICT_ZH[d.down.verdict]}」 [src:value_modules.robustness.drivers]`
+          : '在扫描范围内没有单一变量能改变结论 [src:value_modules.robustness.drivers]';
+      const orders = r.min_orders_day != null ? `；保本至少要每天 ${r.min_orders_day} 单 [src:value_modules.robustness.min_orders_day]` : '';
+      return {
+        title: r.verdict_stable ? `结论稳健：${r.scheme_count} 套权重都给出「${vw}」` : `结论对权重敏感：${r.scheme_count} 套权重中 ${r.stable_count} 套给出「${vw}」`,
+        body: `${schemes}；${flip}${orders}。`,
+        refs: ['value_modules.robustness'],
+      };
+    }
     case 'page_13': {
       // Counts of conditions / missing inputs are not values in the fragment, so the
       // title names the lists instead of counting them (NumberGuard-safe).
@@ -615,6 +637,26 @@ function templateEn(m: ReportModel, page: PageId): Narrative {
         title: safe && !high.length ? `All three scenarios clear the safety line; all ${m.risks.length} risks can be hedged operationally` : high.length ? `${high.length} high-probability risks: ${high.map((r) => plainEn(r.risk_en).split(/[,:;]/)[0]).slice(0, 2).join('; ')}` : `All ${m.risks.length} risks can be hedged operationally`,
         body: m.risks.slice(0, 5).map((r, i) => `${plainEn(r.risk_en)} (probability ${prob(r.prob)}) [src:risks.${i}]`).join('; ') + '.' + alignment,
         refs: [...m.risks.slice(0, 5).map((_, i) => `risks.${i}`), ...(safe ? ['finance.scenarios', 'finance.sensitivity'] : [])],
+      };
+    }
+    case 'page_robust': {
+      const r = m.value_modules?.robustness ?? null;
+      if (!r) return { title: 'Decision robustness not computable', body: 'The model carries no score to test, so no robustness check is shown [src:value_modules.robustness].', refs: ['value_modules.robustness'] };
+      const vw = VERDICT_WORD.en[r.verdict];
+      const schemes = r.verdict_stable
+        ? `Re-scored under ${r.scheme_count} weighting schemes the verdict is ${vw} every time, with the total between ${r.total_min} and ${r.total_max} [src:value_modules.robustness.schemes]`
+        : `Only ${r.stable_count} of ${r.scheme_count} weighting schemes return ${vw}, with the total between ${r.total_min} and ${r.total_max} [src:value_modules.robustness.schemes]; the verdict is sensitive to the weights`;
+      const d = r.drivers.find((x) => x.id === 'captured_demand');
+      const flip = d?.up
+        ? `captured demand would have to reach ${fmtUsd(d.up.value)}/mo (${d.up.multiple}× today's) to lift it to ${VERDICT_WORD.en[d.up.verdict]} [src:value_modules.robustness.drivers]`
+        : d?.down
+          ? `if captured demand falls below ${fmtUsd(d.down.value)}/mo the verdict drops to ${VERDICT_WORD.en[d.down.verdict]} [src:value_modules.robustness.drivers]`
+          : 'no single variable changes the verdict inside the scan range [src:value_modules.robustness.drivers]';
+      const orders = r.min_orders_day != null ? `; break-even needs at least ${r.min_orders_day} orders a day [src:value_modules.robustness.min_orders_day]` : '';
+      return {
+        title: r.verdict_stable ? `${vw} holds under all ${r.scheme_count} weightings` : `Weight-sensitive: ${vw} under ${r.stable_count} of ${r.scheme_count} weightings`,
+        body: `${schemes}; ${flip}${orders}.`,
+        refs: ['value_modules.robustness'],
       };
     }
     case 'page_13': {
@@ -814,6 +856,26 @@ function templateEs(m: ReportModel, page: PageId): Narrative {
         title: safe && !high.length ? `Los tres escenarios superan la línea de seguridad; los ${m.risks.length} riesgos se pueden cubrir con la operación` : high.length ? `${high.length} riesgos de alta probabilidad: ${high.map((r) => risk(r).split(/[,:;]/)[0]).slice(0, 2).join('; ')}` : `Los ${m.risks.length} riesgos se pueden cubrir con la operación`,
         body: m.risks.slice(0, 5).map((r, i) => `${risk(r)} (probabilidad ${prob(r.prob)}) [src:risks.${i}]`).join('; ') + '.' + alignment,
         refs: [...m.risks.slice(0, 5).map((_, i) => `risks.${i}`), ...(safe ? ['finance.scenarios', 'finance.sensitivity'] : [])],
+      };
+    }
+    case 'page_robust': {
+      const r = m.value_modules?.robustness ?? null;
+      if (!r) return { title: 'Solidez de la decisión no calculable', body: 'El modelo no tiene una puntuación que probar, así que no se muestra la comprobación de solidez [src:value_modules.robustness].', refs: ['value_modules.robustness'] };
+      const vw = VERDICT_WORD.es[r.verdict];
+      const schemes = r.verdict_stable
+        ? `Recalculado con ${r.scheme_count} esquemas de ponderación el veredicto es ${vw} en todos, con el total entre ${r.total_min} y ${r.total_max} [src:value_modules.robustness.schemes]`
+        : `Solo ${r.stable_count} de ${r.scheme_count} esquemas de ponderación dan ${vw}, con el total entre ${r.total_min} y ${r.total_max} [src:value_modules.robustness.schemes]; el veredicto es sensible a los pesos`;
+      const d = r.drivers.find((x) => x.id === 'captured_demand');
+      const flip = d?.up
+        ? `la demanda captada tendría que llegar a ${fmtUsd(d.up.value)}/mes (${d.up.multiple}× la actual) para subir a ${VERDICT_WORD.es[d.up.verdict]} [src:value_modules.robustness.drivers]`
+        : d?.down
+          ? `si la demanda captada cae por debajo de ${fmtUsd(d.down.value)}/mes el veredicto baja a ${VERDICT_WORD.es[d.down.verdict]} [src:value_modules.robustness.drivers]`
+          : 'ninguna variable por sí sola cambia el veredicto dentro del rango analizado [src:value_modules.robustness.drivers]';
+      const orders = r.min_orders_day != null ? `; el equilibrio exige al menos ${r.min_orders_day} pedidos al día [src:value_modules.robustness.min_orders_day]` : '';
+      return {
+        title: r.verdict_stable ? `${vw} se mantiene con los ${r.scheme_count} esquemas` : `Sensible a los pesos: ${vw} en ${r.stable_count} de ${r.scheme_count} esquemas`,
+        body: `${schemes}; ${flip}${orders}.`,
+        refs: ['value_modules.robustness'],
       };
     }
     case 'page_13': {

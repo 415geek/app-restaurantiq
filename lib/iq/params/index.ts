@@ -60,6 +60,17 @@ export const defaultsSchema = z.object({
     ti_unit_usd: z.number(),
     ti_amortize_months: z.number(),
   }),
+  /** v4 §2.7: decision-robustness constants (weight schemes, flip-point scan, stress rows, reserve). */
+  robustness: z.object({
+    schemes: z.record(z.string(), z.record(z.string(), z.number())),
+    scan_max_multiple: z.number(),
+    scan_step: z.number(),
+    stress_revenue_drops: z.array(z.number()),
+    cogs_up_pt: z.number(),
+    labor_up: z.number(),
+    rent_up: z.number(),
+    reserve_months: z.number(),
+  }),
   /** v4 §1.3: every input-sanity threshold, so the engine carries no literals. */
   input_sanity: z.object({
     rent_floor_usd: z.object({ hcol: z.number(), mcol: z.number(), lcol: z.number() }),
