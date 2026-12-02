@@ -438,7 +438,7 @@ function templateZh(m: ReportModel, page: PageId): Narrative {
         ? `捕获需求要达到 ${fmtUsd(d.up.value)}/月（现在的 ${d.up.multiple} 倍）才会升为「${VERDICT_ZH[d.up.verdict]}」 [src:value_modules.robustness.drivers]`
         : d?.down
           ? `捕获需求跌到 ${fmtUsd(d.down.value)}/月以下，结论就会降为「${VERDICT_ZH[d.down.verdict]}」 [src:value_modules.robustness.drivers]`
-          : '在扫描范围内没有单一变量能改变结论 [src:value_modules.robustness.drivers]';
+          : r.verdict === 'INSUFFICIENT_DATA' ? '结论受数据完整度封顶，补齐缺失来源后临界值才有意义 [src:value_modules.robustness.completeness]' : '在扫描范围内没有单一变量能改变结论 [src:value_modules.robustness.drivers]';
       const orders = r.min_orders_day != null ? `；保本至少要每天 ${r.min_orders_day} 单 [src:value_modules.robustness.min_orders_day]` : '';
       return {
         title: r.verdict_stable ? `结论稳健：${r.scheme_count} 套权重都给出「${vw}」` : `结论对权重敏感：${r.scheme_count} 套权重中 ${r.stable_count} 套给出「${vw}」`,
@@ -651,7 +651,7 @@ function templateEn(m: ReportModel, page: PageId): Narrative {
         ? `captured demand would have to reach ${fmtUsd(d.up.value)}/mo (${d.up.multiple}× today's) to lift it to ${VERDICT_WORD.en[d.up.verdict]} [src:value_modules.robustness.drivers]`
         : d?.down
           ? `if captured demand falls below ${fmtUsd(d.down.value)}/mo the verdict drops to ${VERDICT_WORD.en[d.down.verdict]} [src:value_modules.robustness.drivers]`
-          : 'no single variable changes the verdict inside the scan range [src:value_modules.robustness.drivers]';
+          : r.verdict === 'INSUFFICIENT_DATA' ? 'the verdict is capped by data completeness; flip points only mean something once the missing sources are filled [src:value_modules.robustness.completeness]' : 'no single variable changes the verdict inside the scan range [src:value_modules.robustness.drivers]';
       const orders = r.min_orders_day != null ? `; break-even needs at least ${r.min_orders_day} orders a day [src:value_modules.robustness.min_orders_day]` : '';
       return {
         title: r.verdict_stable ? `${vw} holds under all ${r.scheme_count} weightings` : `Weight-sensitive: ${vw} under ${r.stable_count} of ${r.scheme_count} weightings`,
@@ -870,7 +870,7 @@ function templateEs(m: ReportModel, page: PageId): Narrative {
         ? `la demanda captada tendría que llegar a ${fmtUsd(d.up.value)}/mes (${d.up.multiple}× la actual) para subir a ${VERDICT_WORD.es[d.up.verdict]} [src:value_modules.robustness.drivers]`
         : d?.down
           ? `si la demanda captada cae por debajo de ${fmtUsd(d.down.value)}/mes el veredicto baja a ${VERDICT_WORD.es[d.down.verdict]} [src:value_modules.robustness.drivers]`
-          : 'ninguna variable por sí sola cambia el veredicto dentro del rango analizado [src:value_modules.robustness.drivers]';
+          : r.verdict === 'INSUFFICIENT_DATA' ? 'el veredicto está limitado por la completitud de datos; los puntos de cambio solo cuentan cuando se cubran las fuentes que faltan [src:value_modules.robustness.completeness]' : 'ninguna variable por sí sola cambia el veredicto dentro del rango analizado [src:value_modules.robustness.drivers]';
       const orders = r.min_orders_day != null ? `; el equilibrio exige al menos ${r.min_orders_day} pedidos al día [src:value_modules.robustness.min_orders_day]` : '';
       return {
         title: r.verdict_stable ? `${vw} se mantiene con los ${r.scheme_count} esquemas` : `Sensible a los pesos: ${vw} en ${r.stable_count} de ${r.scheme_count} esquemas`,

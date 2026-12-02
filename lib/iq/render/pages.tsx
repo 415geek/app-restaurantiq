@@ -1666,6 +1666,7 @@ function PageRobust({ model, lang }: PageProps) {
     }
     if (d.id === 'rent' && d.grade === 'UNKNOWN') return T.flipNoRent;
     if (d.current == null) return S.na;
+    if (r!.verdict === 'INSUFFICIENT_DATA') return T.flipCapped;
     if (dir === 'down' && RANK[r!.verdict] <= 0) return T.flipFloor;
     if (dir === 'up' && (r!.verdict === 'GO' || RANK[r!.verdict] >= RANK[r!.cap])) return T.flipCeiling;
     return T.flipNone;
