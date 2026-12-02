@@ -48,6 +48,7 @@ test('Verdict — a precheck edition withholds score, forecast, ceiling and alte
     assert.ok((html.match(/withheld-panel/g) ?? []).length >= 4, `${lang}: summary, rent, alternatives and robustness pages carry the withheld panel`);
     assert.ok((html.match(/estimate-banner/g) ?? []).length >= 3, `${lang}: demand and finance pages are banded as estimates`);
     assert.ok(!html.includes('75.6 / 100'), `${lang}: the overall score is not printed on the cover`);
+    assert.ok(!/月租上限约 \$|rent ceiling is about \$|tope de alquiler es de unos \$/.test(html), `${lang}: no rent-ceiling figure is published on a withheld edition`);
   }
   for (const page of ['page_1', 'page_2', 'page_rent', 'page_8', 'page_9', 'page_10', 'page_15'] as const) {
     const n = templateNarrative(m, page, 'zh');

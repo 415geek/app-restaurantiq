@@ -1141,6 +1141,13 @@ strong {
 }
 .waterfall-wrap {
   max-width: 140mm;
+  margin: 0 auto 10pt;
+}
+.page[data-page-id='page_10'] .waterfall-wrap svg {
+  display: block;
+  width: auto;
+  height: 118px;
+  max-width: 100%;
   margin: 0 auto;
 }
 

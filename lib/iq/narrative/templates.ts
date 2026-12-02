@@ -263,13 +263,28 @@ type Narrative = { title: string; body: string; refs: string[] };
  * ceiling or an alternative ranking get a narrative that says what is withheld
  * and why — in plain words, with no number the evidence cannot carry.
  */
+/**
+ * A pre-lease condition in the report language. On a withheld edition the
+ * no-rent condition drops its ceiling clause (审计 §10: a precheck report
+ * publishes no rent ceiling anywhere, the checklist included).
+ */
+export function conditionText(c: { text_zh: string; text_en: string }, lang: Locale, withheld = false): string {
+  const t = lang === 'zh' ? c.text_zh : lang === 'es' ? localizedField(c.text_zh, c.text_en, 'es') : plainEn(c.text_en);
+  if (!withheld) return t;
+  return t
+    .replace(/；按保守情景与 \d+% 占用成本，月租上限约 \$[\d,]+/g, '')
+    .replace(/; on the conservative scenario at \d+% occupancy cost the rent ceiling is about \$[\d,]+/g, '')
+    .replace(/; en el escenario conservador con un \d+% de costo de ocupación el tope de alquiler es de unos \$[\d,]+/g, '')
+    .replace(/[;；]\s*[^;；]*tope de alquiler[^;；]*\$[\d,]+/g, '');
+}
+
 export function withheldNarrative(m: ReportModel, page: PageId, lang: Locale): Narrative | null {
   const withheld = m.meta.tier === 'precheck' || m.score.verdict === 'INSUFFICIENT_DATA';
   if (!withheld) return null;
   const zh = lang === 'zh';
   const es = lang === 'es';
   const cuisine = zh ? m.input.cuisine_label_zh : es ? localizedField(m.input.cuisine_label_zh, m.input.cuisine_label_en, 'es') : m.input.cuisine_label_en;
-  const conds = m.score.conditions.map((c) => (zh ? c.text_zh : es ? localizedField(c.text_zh, c.text_en, 'es') : plainEn(c.text_en))).join(zh ? '；' : '; ') || (zh ? '无' : es ? 'ninguna' : 'none');
+  const conds = m.score.conditions.map((c) => conditionText(c, lang, true)).join(zh ? '；' : '; ') || (zh ? '无' : es ? 'ninguna' : 'none');
   const why = zh
     ? '竞品或地图数据源未完整获取，或关键输入缺失'
     : es
@@ -312,6 +327,18 @@ export function withheldNarrative(m: ReportModel, page: PageId, lang: Locale): N
         : es
           ? { title: 'Los escenarios financieros son estimaciones sin verificar', body: `Los escenarios están limitados a la capacidad del local y usan costos por defecto [src:finance.inputs_missing]: ${why}; ingresos y beneficio no son conclusiones. Indique alquiler, asientos y ticket y vuelva a generar.`, refs: ['finance.inputs_missing'] }
           : { title: 'Financial scenarios are unverified estimates', body: `Scenarios are capped at the store's capacity and use default costs [src:finance.inputs_missing]: ${why}; revenue and profit are not conclusions. Add the rent, seats and ticket and regenerate.`, refs: ['finance.inputs_missing'] };
+    case 'page_11':
+      return zh
+        ? { title: '评分暂不发布：数据不足', body: `判定 [src:score.verdict] 暂不发布：${why}。下表只列出各维度的得分依据；未评估的维度不计权重，补齐来源后总分才有意义。`, refs: ['score.verdict'] }
+        : es
+          ? { title: 'Puntuación no publicada: datos insuficientes', body: `El veredicto [src:score.verdict] se retiene: ${why}. La tabla solo muestra la base de cada dimensión; las no evaluadas no pesan y el total solo tiene sentido con las fuentes completas.`, refs: ['score.verdict'] }
+          : { title: 'Score not published: not enough data', body: `The verdict [src:score.verdict] is withheld: ${why}. The table shows each dimension's basis only; N/A dimensions carry no weight and the total only means something once the sources are complete.`, refs: ['score.verdict'] };
+    case 'page_13':
+      return zh
+        ? { title: '签约前先补齐数据，再谈租约', body: `条件：${conds} [src:score.conditions]；需要补充的输入见本页右表 [src:finance.inputs_missing]。预检版不给出租金目标：数据补齐并重新生成后，核查清单才带数字。`, refs: ['score.conditions', 'finance.inputs_missing'] }
+        : es
+          ? { title: 'Antes de firmar, completar los datos; luego el contrato', body: `Condiciones: ${conds} [src:score.conditions]; las entradas que faltan están en la tabla derecha [src:finance.inputs_missing]. La edición preliminar no fija un objetivo de alquiler: la lista llevará cifras cuando los datos estén completos y el informe se regenere.`, refs: ['score.conditions', 'finance.inputs_missing'] }
+          : { title: 'Complete the data before the lease', body: `Conditions: ${conds} [src:score.conditions]; the missing inputs are in the table on the right [src:finance.inputs_missing]. A precheck edition sets no rent target: the checklist carries figures once the data is complete and the report regenerated.`, refs: ['score.conditions', 'finance.inputs_missing'] };
     case 'page_robust':
       return zh
         ? { title: '无判定可检验：先补齐数据', body: `结论 [src:score.verdict] 受数据完整度封顶，换权重与临界值在补齐来源前没有意义；本页保留压力测试的算法说明。`, refs: ['score.verdict'] }
@@ -416,7 +443,7 @@ function templateZh(m: ReportModel, page: PageId): Narrative {
       };
     case 'page_4':
       return {
-        title: d10 ? `开车 10 分钟内 ${fmtInt(d10.hh)} 户，中文家庭占 ${fmtPct(d10.chinese_hh_share)}${f.ratio ? `，是全县的 ${f.ratio} 倍` : ''}` : '商圈人口数据未获取',
+        title: d10 ? `${ringZh(m, 'drive10')}内 ${fmtInt(d10.hh)} 户，中文家庭占 ${fmtPct(d10.chinese_hh_share)}${f.ratio ? `，是全县的 ${f.ratio} 倍` : ''}` : '商圈人口数据未获取',
         body: d10 ? `${ringZh(m, 'drive10')}内 ${fmtInt(d10.hh)} 户 [src:trade_area.rings.${d10i}.hh]，家庭收入中位 ${fmtUsd(d10.median_income)} [src:trade_area.rings.${d10i}.median_income]，在家说中文的家庭占 ${fmtPct(d10.chinese_hh_share, 1)} [src:trade_area.rings.${d10i}.chinese_hh_share]，白天上班岗位 ${fmtInt(d10.jobs)} 个 [src:trade_area.rings.${d10i}.jobs]，居民每年外出就餐支出 ${fmtUsd(d10.restaurant_spend_usd)} [src:trade_area.rings.${d10i}.restaurant_spend_usd]。` : '未获取 [src:trade_area.rings]',
         refs: [`trade_area.rings.${d10i}.hh`, `trade_area.rings.${d10i}.median_income`, `trade_area.rings.${d10i}.chinese_hh_share`],
       };
@@ -634,7 +661,7 @@ function templateEn(m: ReportModel, page: PageId): Narrative {
       };
     case 'page_4':
       return {
-        title: d10 ? `${fmtInt(d10.hh)} households within a 10-minute drive; ${fmtPct(d10.chinese_hh_share)} speak Chinese${f.ratio ? `, ${f.ratio}× the county` : ''}` : 'Trade-area population not available',
+        title: d10 ? `${fmtInt(d10.hh)} households within the ${ringL('drive10')}; ${fmtPct(d10.chinese_hh_share)} speak Chinese${f.ratio ? `, ${f.ratio}× the county` : ''}` : 'Trade-area population not available',
         body: d10 ? `The ${ringL('drive10')} holds ${fmtInt(d10.hh)} households [src:trade_area.rings.${d10i}.hh] with a median household income of ${fmtUsd(d10.median_income)} [src:trade_area.rings.${d10i}.median_income]; ${fmtPct(d10.chinese_hh_share, 1)} speak Chinese at home [src:trade_area.rings.${d10i}.chinese_hh_share]; ${fmtInt(d10.jobs)} daytime jobs [src:trade_area.rings.${d10i}.jobs]; residents spend ${fmtUsd(d10.restaurant_spend_usd)} a year eating out [src:trade_area.rings.${d10i}.restaurant_spend_usd].` : 'Not available [src:trade_area.rings]',
         refs: [`trade_area.rings.${d10i}.hh`, `trade_area.rings.${d10i}.median_income`, `trade_area.rings.${d10i}.chinese_hh_share`],
       };
@@ -846,7 +873,7 @@ function templateEs(m: ReportModel, page: PageId): Narrative {
       };
     case 'page_4':
       return {
-        title: d10 ? `${fmtInt(d10.hh)} hogares a 10 minutos en coche; el ${fmtPct(d10.chinese_hh_share)} habla chino${f.ratio ? `, ${f.ratio}× el condado` : ''}` : 'Población del área no disponible',
+        title: d10 ? `${fmtInt(d10.hh)} hogares en ${ringL('drive10')}; el ${fmtPct(d10.chinese_hh_share)} habla chino${f.ratio ? `, ${f.ratio}× el condado` : ''}` : 'Población del área no disponible',
         body: d10 ? `El ${ringL('drive10')} tiene ${fmtInt(d10.hh)} hogares [src:trade_area.rings.${d10i}.hh] con un ingreso mediano de ${fmtUsd(d10.median_income)} [src:trade_area.rings.${d10i}.median_income]; el ${fmtPct(d10.chinese_hh_share, 1)} habla chino en casa [src:trade_area.rings.${d10i}.chinese_hh_share]; ${fmtInt(d10.jobs)} empleos diurnos [src:trade_area.rings.${d10i}.jobs]; los residentes gastan ${fmtUsd(d10.restaurant_spend_usd)} al año en restaurantes [src:trade_area.rings.${d10i}.restaurant_spend_usd].` : 'No disponible [src:trade_area.rings]',
         refs: [`trade_area.rings.${d10i}.hh`, `trade_area.rings.${d10i}.median_income`, `trade_area.rings.${d10i}.chinese_hh_share`],
       };

@@ -39,7 +39,7 @@ import {
 import { LOCALE_TAG, toLocale, type Locale } from '@/lib/i18n/locale';
 import { isUndecided, undecidedNote } from '@/lib/iq/conclusion/display';
 import type { Competitor, ReportModel } from '../model/schema';
-import { PAGES, cuisineName, dimensionName, localizedField, plainText, segmentName, sensitivityName, templateNarrative, type PageId } from '../narrative/templates';
+import { PAGES, conditionText, cuisineName, dimensionName, localizedField, plainText, segmentName, sensitivityName, templateNarrative, withheldNarrative, type PageId } from '../narrative/templates';
 import { SourceChips, type SourceKind } from './chips';
 import {
   ClusterCurve,
@@ -200,6 +200,9 @@ export function narrativeLanguage(model: ReportModel): Locale {
  * in that language, else the deterministic template for the language.
  */
 export function narrativeFor(model: ReportModel, pageId: PageId, lang: Locale = toLocale(model.meta.language)) {
+  // 审计 §10: on a withheld edition the stored prose may not assert a score or a forecast — the gate wins.
+  const w = withheldNarrative(model, pageId, lang);
+  if (w) return w;
   const n = model.narrative?.[pageId];
   if (n && typeof n.title === 'string' && n.title.trim() && typeof n.body === 'string') {
     if (narrativeLanguage(model) !== lang) return templateNarrative(model, pageId, lang);
@@ -573,7 +576,7 @@ function Page2({ model, lang }: PageProps) {
     const stable = rb.verdict_stable ? fill(S.pRobust.valueStable, { total: rb.scheme_count }) : fill(S.pRobust.valueSensitive, { n: rb.stable_count, total: rb.scheme_count });
     valueLines.push(flip ? `${stable}${S.pRobust.valueJoin}${flip}` : stable);
   }
-  if (conds[0]) valueLines.push(fill(S.pRent.valueCondition, { text: c.field(conds[0].text_zh, conds[0].text_en) }));
+  if (conds[0]) valueLines.push(fill(S.pRent.valueCondition, { text: conditionText(conds[0], c.lang, isWithheld(m)) }));
   else if (risks[0]) valueLines.push(fill(S.pRent.valueRisk, { text: c.field(risks[0].risk_zh, risks[0].risk_en) }));
   if (valueLines.length > 0) valueLines.push(fill(S.pRent.valuePrice, { price: `$${process.env.NEXT_PUBLIC_STRIPE_PRICE_USD?.trim() || '19'}` }));
   return (
@@ -640,7 +643,7 @@ function Page2({ model, lang }: PageProps) {
             {conds.length === 0 ? <li>{S.p2.noConditions}</li> : null}
             {conds.map((x, i) => (
               <li key={i}>
-                <span className="li-body">{c.field(x.text_zh, x.text_en)}</span>
+                <span className="li-body">{conditionText(x, c.lang, isWithheld(m))}</span>
               </li>
             ))}
           </ol>
@@ -1617,7 +1620,7 @@ function Page11({ model, lang }: PageProps) {
               return (
                 <li key={i}>
                   <span className="li-head">{dim ? dimensionName(dim, c.lang) : c.t(x.dimension)}</span>
-                  <span className="li-body">{c.field(x.text_zh, x.text_en)}</span>
+                  <span className="li-body">{conditionText(x, c.lang, isWithheld(model))}</span>
                 </li>
               );
             })}
@@ -1892,7 +1895,7 @@ function Page13({ model, lang }: PageProps) {
               <li key={`c${i}`}>
                 <span className="box" />
                 <span>
-                  <strong>{S.p13.condition}</strong> {c.field(x.text_zh, x.text_en)}
+                  <strong>{S.p13.condition}</strong> {conditionText(x, c.lang, isWithheld(m))}
                 </span>
               </li>
             ))}
@@ -2099,7 +2102,7 @@ function Page15({ model, lang }: PageProps) {
             {conds.map((x, i) => (
               <li key={`c${i}`}>
                 <span className="box" />
-                <span>{c.field(x.text_zh, x.text_en)}</span>
+                <span>{conditionText(x, c.lang, isWithheld(m))}</span>
               </li>
             ))}
             {missing.length ? (
@@ -2130,15 +2133,15 @@ function Page15({ model, lang }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {alts.length === 0 ? (
+              {alts.length === 0 || withheld ? (
                 <tr>
                   <Cell num na={S.na}>—</Cell>
-                  <Cell na={S.na}>{S.na}</Cell>
+                  <Cell na={S.na}>{withheld ? S.withheld.alts : S.na}</Cell>
                   <Cell num na={S.na}>{S.na}</Cell>
                   <Cell na={S.na}>{S.na}</Cell>
                 </tr>
               ) : null}
-              {alts.map((a) => (
+              {(withheld ? [] : alts).map((a) => (
                 <tr key={a.cuisine}>
                   <Cell num na={S.na}>{rankOf(a.cuisine)}</Cell>
                   <Cell na={S.na}>{altName(a)}</Cell>
@@ -2151,7 +2154,7 @@ function Page15({ model, lang }: PageProps) {
                 <Cell na={S.na}>
                   {cuisine} <span className="muted">{S.p15.yours}</span>
                 </Cell>
-                <Cell num na={S.na}>{F.num(m.score.total, 1)}</Cell>
+                <Cell num na={S.na}>{withheld ? S.withheld.score : F.num(m.score.total, 1)}</Cell>
                 <Cell className="nowrap" na={S.na}>{v.label}</Cell>
               </tr>
             </tbody>
