@@ -30,7 +30,8 @@ test('R5: one score function; weights sum 100; total = Σ weighted', () => {
 });
 
 test('conditions derive from the two weakest dimensions with back-solved numbers', () => {
-  const weakFinance = { ...good, finance: { ...good.finance, occupancy_cost_ratio: 0.14 }, demand: { ...good.demand, captured_monthly_usd: 90_000 }, coverage_ratio: 0.85 };
+  // 审计 §3.1: the rent condition quotes the registry ceiling (finance.max_rent_for_10pct_usd), never "captured × 10 %".
+  const weakFinance = { ...good, finance: { ...good.finance, occupancy_cost_ratio: 0.14, max_rent_for_10pct_usd: 9_000, rent_target_ratio: 0.1 }, demand: { ...good.demand, captured_monthly_usd: 90_000 }, coverage_ratio: 0.85 };
   const dims = scoreDimensions(weakFinance);
   const conds = buildConditions(dims, weakFinance);
   assert.equal(conds.length, 2);
@@ -38,10 +39,24 @@ test('conditions derive from the two weakest dimensions with back-solved numbers
   assert.ok(fin && fin.value === 9_000, JSON.stringify(conds));
 });
 
-test('missing inputs → neutral 50 with a driver note, never a fabricated number', () => {
+test('missing inputs → N/A (scored=false, no weight), never a neutral 50 and never a fabricated number (审计 §10)', () => {
   const dims = scoreDimensions({ ...good, coverage_ratio: null, jobs_walk10: null, access: { walkable_rail: null, nearest_rail_m: null, max_aadt: null, parking: { spaces: null, source: 'none' }, transit_commute_share: null } });
-  assert.equal(dims.find((d) => d.id === 'demand_coverage')!.score, 50);
-  assert.ok(dims.find((d) => d.id === 'demand_coverage')!.drivers[0].includes('未知'));
+  const dc = dims.find((d) => d.id === 'demand_coverage')!;
+  assert.equal(dc.scored, false);
+  assert.equal(dc.score, 0);
+  assert.equal(dc.weighted, 0);
+  assert.ok(dc.drivers[0].includes('未评估'));
+  // the total is renormalised over the scored weight: N/A neither adds nor dilutes
+  const scored = dims.filter((d) => d.scored !== false);
+  const sw = scored.reduce((s, d) => s + d.weight, 0);
+  assert.equal(sw, 100 - dc.weight);
+  assert.equal(totalScore(dims), Math.round((scored.reduce((s, d) => s + d.score * d.weight, 0) / sw) * 10) / 10);
+  // competitor sources failed → competitive position is N/A, not the cluster score
+  const noPool = scoreDimensions({ ...good, competitors: { ...good.competitors, pool_ok: false } });
+  assert.equal(noPool.find((d) => d.id === 'competitive_position')!.scored, false);
+  // no rent → financial viability is N/A, not 50
+  const noRent = scoreDimensions({ ...good, finance: { ...good.finance, rent: null } });
+  assert.equal(noRent.find((d) => d.id === 'financial_viability')!.scored, false);
 });
 
 test('confidence is computed from source status', () => {

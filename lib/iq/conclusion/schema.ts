@@ -22,6 +22,8 @@ export interface ConclusionDimension {
   score: number;
   weight: number;
   weighted: number;
+  /** false = N/A (inputs missing); the score is 0 and carries no weight. */
+  scored?: boolean;
 }
 
 export interface ConclusionFixedCost {
@@ -64,6 +66,8 @@ export interface Conclusion {
   data_confidence_pct: number;
   /** Which revenue basis produced `scenarios`. */
   basis: RevenueBasis;
+  /** Σ weight of the scored dimensions (0–100). */
+  scored_weight?: number;
 }
 
 export const conclusionSchema: z.ZodType<Conclusion> = z.object({
@@ -71,7 +75,7 @@ export const conclusionSchema: z.ZodType<Conclusion> = z.object({
   data_as_of: z.string(),
   overall: z.number(),
   verdict: z.enum(['GO', 'CONDITIONAL_GO', 'NO_GO', 'INSUFFICIENT_DATA']),
-  dimensions: z.array(z.object({ id: z.string(), score: z.number(), weight: z.number(), weighted: z.number() })),
+  dimensions: z.array(z.object({ id: z.string(), score: z.number(), weight: z.number(), weighted: z.number(), scored: z.boolean().optional() })),
   breakeven_monthly: z.number().nullable(),
   safety_monthly: z.number().nullable(),
   rent_excluded: z.boolean(),
@@ -95,6 +99,7 @@ export const conclusionSchema: z.ZodType<Conclusion> = z.object({
   ),
   data_confidence_pct: z.number(),
   basis: z.enum(['demand_capture', 'seats_turns']),
+  scored_weight: z.number().optional(),
 });
 
 /** Runtime parse for a conclusion that arrived from storage / an API payload. */

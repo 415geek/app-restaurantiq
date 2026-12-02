@@ -346,6 +346,42 @@ strong {
 .verdict-badge[data-verdict='NO_GO'] {
   background: #ef4444;
 }
+.verdict-badge[data-verdict='INSUFFICIENT_DATA'] {
+  background: #64748b;
+  color: #fff;
+}
+/* 审计 §10 publishing gate */
+.withheld-panel {
+  margin: 0 0 8pt;
+  padding: 7pt 9pt;
+  border: 1px solid var(--rule);
+  border-left: 3px solid #64748b;
+  background: var(--panel);
+}
+.withheld-panel .withheld-title {
+  margin: 0 0 3pt;
+  font-size: 10.5pt;
+  font-weight: 700;
+}
+.withheld-panel p {
+  margin: 0 0 2pt;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+.estimate-banner {
+  display: inline-block;
+  margin: 0 0 6pt;
+  padding: 1pt 7pt;
+  border: 1px solid #64748b;
+  border-radius: 9pt;
+  color: #334155;
+  font-size: 8.5pt;
+  font-weight: 600;
+}
+.score-na {
+  color: var(--muted);
+  font-style: italic;
+}
 .verdict-badge.verdict-sm {
   flex-direction: row;
   align-items: baseline;

@@ -55,6 +55,13 @@ export const INSUFFICIENT_COMPLETENESS = 45;
 export const CONDITIONAL_MIN_COMPLETENESS = INSUFFICIENT_COMPLETENESS;
 /** Competitor component quality (0–1, from the confidence engine) below which the pool cannot carry a verdict. */
 export const MIN_POOL_QUALITY = 0.4;
+/**
+ * 审计 §10: N/A dimensions carry no weight. Below this scored weight (of 100) no
+ * verdict is issued; below GO_MIN_SCORED_WEIGHT the verdict is capped at
+ * CONDITIONAL GO — a GO must rest on at least 80 % of the scorecard.
+ */
+export const MIN_SCORED_WEIGHT = 60;
+export const GO_MIN_SCORED_WEIGHT = 80;
 
 export interface VerdictCapInput {
   /** `confidence.total` — the weighted data completeness, 0–100. */
@@ -75,6 +82,8 @@ export interface VerdictCapInput {
    * CONDITIONAL_GO — the number that would have swung the score is not in it.
    */
   inputPendingConfirmation?: boolean;
+  /** `score.scored_weight` — Σ weight of the dimensions that could be scored (0–100). */
+  scoredWeight?: number | null;
 }
 
 /**
@@ -94,6 +103,10 @@ export function verdictCap(input: VerdictCapInput): Verdict {
   if (input.completeness != null) {
     if (input.completeness < INSUFFICIENT_COMPLETENESS) return 'INSUFFICIENT_DATA';
     if (input.completeness < GO_MIN_COMPLETENESS) return 'CONDITIONAL_GO';
+  }
+  if (input.scoredWeight != null) {
+    if (input.scoredWeight < MIN_SCORED_WEIGHT) return 'INSUFFICIENT_DATA';
+    if (input.scoredWeight < GO_MIN_SCORED_WEIGHT) return 'CONDITIONAL_GO';
   }
   if (input.coreSourceDegraded || input.inputPendingConfirmation) return 'CONDITIONAL_GO';
   return 'GO';
@@ -152,8 +165,10 @@ export function conclusionFromModel(model: ReportModel): Conclusion {
       coreSourceDegraded: model.competitors?.guard_passed === false,
       poolQuality: model.confidence?.components?.competitors?.quality ?? null,
       inputPendingConfirmation: model.input_sanity?.some((f) => f.blocks_scoring && !f.confirmed) === true,
+      scoredWeight: model.score.scored_weight ?? null,
     }),
-    dimensions: model.score.dimensions.map((d) => ({ id: d.id, score: d.score, weight: d.weight, weighted: d.weighted })),
+    dimensions: model.score.dimensions.map((d) => ({ id: d.id, score: d.score, weight: d.weight, weighted: d.weighted, scored: d.scored !== false })),
+    scored_weight: model.score.scored_weight ?? 100,
     breakeven_monthly: f.breakeven_monthly ?? null,
     safety_monthly: f.safety_monthly ?? null,
     rent_excluded,

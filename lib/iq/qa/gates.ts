@@ -12,11 +12,12 @@
  *  8 visual regression lives in lib/iq/qa/visual-regression.ts (needs a browser)
  *  9 golden backtest   scripts/backtest-golden.ts (needs network)
  */
+import { getDefaults } from '../params';
 import { toLocale } from '@/lib/i18n/locale';
 import { reportModelSchema, type ReportModel } from '../model/schema';
 import { BANNED_WORDS, numberGuard } from '../narrative/number-guard';
 import { PAGES, pageFragment } from '../narrative/templates';
-import { scenarioRevenue } from '../engines/finance';
+import { archetypeFor, scenarioRevenue } from '../engines/finance';
 import { scanTextQuality } from '@/lib/funnel/iq-text-quality';
 
 export interface GateResult {
@@ -86,9 +87,40 @@ export function gateReconciliation(m: ReportModel): GateResult {
   }
   const w = m.score.dimensions.reduce((s, x) => s + x.weight, 0);
   if (Math.round(w) !== 100) d.push(`权重和 ${w} ≠ 100`);
-  const total = Math.round(m.score.dimensions.reduce((s, x) => s + (x.score * x.weight) / 100, 0) * 10) / 10;
-  if (Math.abs(total - m.score.total) > 0.05) d.push(`总分 ${m.score.total} ≠ Σ 权重×分 ${total}`);
-  for (const x of m.score.dimensions) if (Math.abs(x.weighted - (x.score * x.weight) / 100) > 0.05) d.push(`${x.id} weighted ${x.weighted} ≠ ${(x.score * x.weight) / 100}`);
+  // 审计 §10: N/A dimensions carry no weight; the total is renormalised over the scored weight.
+  const scored = m.score.dimensions.filter((x) => x.scored !== false);
+  const sw = scored.reduce((s, x) => s + x.weight, 0);
+  if (Math.round(sw) !== Math.round(m.score.scored_weight ?? 100)) d.push(`scored_weight ${m.score.scored_weight} ≠ Σ 已评估权重 ${sw}`);
+  const total = sw > 0 ? Math.round((scored.reduce((s, x) => s + x.score * x.weight, 0) / sw) * 10) / 10 : 0;
+  if (Math.abs(total - m.score.total) > 0.05) d.push(`总分 ${m.score.total} ≠ Σ 权重×分 ÷ 已评估权重 ${total}`);
+  for (const x of m.score.dimensions) {
+    if (x.scored === false) {
+      if (x.weighted !== 0 || x.score !== 0) d.push(`${x.id} 未评估却带分 ${x.score} / ${x.weighted}`);
+    } else if (Math.abs(x.weighted - (x.score * x.weight) / 100) > 0.05) d.push(`${x.id} weighted ${x.weighted} ≠ ${(x.score * x.weight) / 100}`);
+  }
+  // 审计 §3.1 registry: ONE rent ceiling in the whole report.
+  const rc = m.value_modules?.rent_ceiling ?? null;
+  if (rc && f.max_rent_for_10pct_usd != null && rc.safe !== f.max_rent_for_10pct_usd) d.push(`租金上限不一致：finance ${f.max_rent_for_10pct_usd} ≠ rent_ceiling ${rc.safe}`);
+  for (const c of m.score.conditions) {
+    const quoted = /上限约?\s*\$([\d,]+)|ceiling is (?:about )?\$([\d,]+)|≤ \$([\d,]+)\/(?:月|mo)/.exec(`${c.text_zh} ${c.text_en}`);
+    const n = quoted ? Number((quoted[1] ?? quoted[2] ?? quoted[3]).replace(/,/g, '')) : null;
+    if (n != null && f.max_rent_for_10pct_usd != null && n !== f.max_rent_for_10pct_usd) d.push(`条件引用的租金上限 ${n} ≠ registry ${f.max_rent_for_10pct_usd}`);
+  }
+  // 审计 §3.4 capacity: demand-anchored scenarios may not exceed the archetype capacity cap.
+  if (f.revenue_basis === 'demand_capture') {
+    const cap = getDefaults().finance.capacity_cap_multiple;
+    const base = archetypeFor(m.input.cuisine).base_turns;
+    const b = f.scenarios.find((s) => s.id === 'base');
+    if (b && b.turns_per_day > Math.round(base * cap * 10) / 10 + 0.05) d.push(`基准翻台 ${b.turns_per_day} 超过产能上限 ${base} × ${cap}`);
+  }
+  // 审计 §3.2: demand is only counted inside the radius the competitor sources covered.
+  if (m.demand.coverage_radius_mi != null) {
+    for (const r of m.demand.by_ring) {
+      const ring = m.trade_area.rings.find((x) => x.id === r.ring);
+      const radius = ring?.radius_mi ?? (ring && ring.area_sq_mi > 0 ? Math.sqrt(ring.area_sq_mi / Math.PI) : null);
+      if (radius != null && radius > m.demand.coverage_radius_mi + 0.15) d.push(`${r.ring}（${radius.toFixed(1)} mi）超出竞品覆盖半径 ${m.demand.coverage_radius_mi} mi 却计入捕获需求`);
+    }
+  }
   if (m.input.capex_usd == null && f.payback_months != null) d.push('无 CapEx 却显示回收期');
   if (m.demand.captured_monthly_usd != null && f.breakeven_monthly) {
     const cov = Math.round((m.demand.captured_monthly_usd / f.breakeven_monthly) * 1000) / 1000;

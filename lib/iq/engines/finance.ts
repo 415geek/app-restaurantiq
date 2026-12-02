@@ -205,13 +205,20 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
   const capacityKnown = input.seats != null || input.sqft != null;
   let revenue_basis: ReportModel['finance']['revenue_basis'] = 'seats_turns';
   let bt = arch.base_turns;
+  let capacity_bound = false;
   if (!capacityKnown && input.captured_monthly_usd != null && input.captured_monthly_usd > 0) {
     const trial = scenarioRevenue({ seats: seats!, turns_per_day: bt, delivery_ratio, ticket_in, ticket_delivery, days_open });
     if (trial.monthly_revenue > 0) {
-      const factor = Math.min(4, Math.max(0.25, input.captured_monthly_usd / trial.monthly_revenue));
+      // 审计 §3.4: market demand is not store revenue. The turns are scaled to the
+      // captured demand only up to the archetype's capacity cap — a 50-seat
+      // neighbourhood restaurant does not turn 8 times a day because the
+      // trade area could buy that much.
+      const wanted = input.captured_monthly_usd / trial.monthly_revenue;
+      const factor = Math.min(d.capacity_cap_multiple, Math.max(0.25, wanted));
+      capacity_bound = wanted > d.capacity_cap_multiple;
       bt = Math.max(0.2, Math.round(bt * factor * 10) / 10);
       revenue_basis = 'demand_capture';
-      inputs_missing.push('seats/sqft(未提供 → 情景按模型捕获需求标定)');
+      inputs_missing.push(capacity_bound ? 'seats/sqft(未提供 → 情景按模型捕获需求标定，已按门店产能封顶)' : 'seats/sqft(未提供 → 情景按模型捕获需求标定)');
     }
   }
   const mk = (id: FinanceScenario['id'], turns: number, dr: number, tIn: number, tDel: number): FinanceScenario => {
@@ -249,7 +256,21 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
 
   const occupancy_cost_ratio =
     rent != null && input.captured_monthly_usd != null && input.captured_monthly_usd > 0 ? Math.round((rent / input.captured_monthly_usd) * 1000) / 1000 : null;
-  const max_rent_for_10pct_usd = rentForOccupancyTarget(input.captured_monthly_usd);
+  // 审计 §3.1 Financial Metrics Registry: ONE rent-ceiling formula for the whole
+  // report — the conservative scenario capped by captured demand, at the
+  // archetype's target occupancy ratio. The rent-ceiling page, the conditions,
+  // the risk register and the summary all read this field (or the identical
+  // value_modules.rent_ceiling.safe); nothing recomputes "captured × 10 %".
+  const rent_target_ratio = rentTargetRatioFor(input.cuisine);
+  const max_rent_for_10pct_usd = rentCeilingSafe(scenarios[0].monthly_revenue, input.captured_monthly_usd, rent_target_ratio);
+
+  // 审计 §5.1 benchmark review: a base-scenario operating margin far above the
+  // industry median is a reason to re-check the inputs, not a result to print as is.
+  const review_flags: string[] = [];
+  if (base.monthly_revenue > 0) {
+    const margin = (base.monthly_revenue * contribution_margin - fixed_total) / base.monthly_revenue;
+    if (margin > d.operating_margin_review_max) review_flags.push(`operating_margin_${Math.round(margin * 100)}pct_above_${Math.round(d.operating_margin_review_max * 100)}pct`);
+  }
 
   let payback_months: number | null = null;
   if (input.capex_usd == null || input.capex_usd <= 0) {
@@ -270,6 +291,9 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
     rent_source,
     rent_excluded,
     max_rent_for_10pct_usd,
+    rent_target_ratio,
+    capacity_bound,
+    review_flags,
     contribution_margin: Math.round(contribution_margin * 1000) / 1000,
     variable_rate: Math.round(variable_rate * 1000) / 1000,
     breakeven_monthly,
@@ -283,7 +307,25 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
   };
 }
 
-/** Rent that makes rent ÷ captured revenue ≤ target (for auto-generated conditions and the rent ceiling). */
-export function rentForOccupancyTarget(capturedMonthly: number | null, target = OCCUPANCY_TARGET): number | null {
-  return capturedMonthly != null && capturedMonthly > 0 ? Math.round(capturedMonthly * target) : null;
+/** Rent that makes rent ÷ revenue ≤ target. */
+export function rentForOccupancyTarget(monthlyRevenue: number | null, target = OCCUPANCY_TARGET): number | null {
+  return monthlyRevenue != null && monthlyRevenue > 0 ? Math.round(monthlyRevenue * target) : null;
+}
+
+/** The archetype's target occupancy ratio (defaults.yaml `rent_ceiling.target_ratio`; 8 % for bakery / beverage, 10 % otherwise). */
+export function rentTargetRatioFor(cuisine: string): number {
+  const t = getDefaults().rent_ceiling.target_ratio;
+  return t[archetypeFor(cuisine).id] ?? t.default;
+}
+
+/**
+ * THE rent ceiling (审计 §3.1): the conservative revenue scenario, capped by the
+ * modelled captured demand, times the target occupancy ratio. The only formula
+ * behind `finance.max_rent_for_10pct_usd` and `value_modules.rent_ceiling.safe`.
+ */
+export function rentCeilingSafe(pessimisticMonthly: number | null, capturedMonthly: number | null, target: number): number | null {
+  const pess = pessimisticMonthly != null && pessimisticMonthly > 0 ? pessimisticMonthly : null;
+  const cap = capturedMonthly != null && capturedMonthly > 0 ? capturedMonthly : null;
+  const demandLo = pess == null ? cap : cap == null ? pess : Math.min(pess, cap);
+  return rentForOccupancyTarget(demandLo, target);
 }

@@ -18,9 +18,10 @@
  */
 import { getDefaults } from '../params';
 import type { ReportModel } from '../model/schema';
-import { archetypeFor } from './finance';
+import { archetypeFor, rentCeilingSafe, rentTargetRatioFor } from './finance';
 import { inputBlocked } from './input-sanity';
 import { computeDecisionRobustness } from './decision-robustness';
+import { rentNotProvidedCondition } from './cuisine-fit';
 
 export type RentEquivalent =
   | { type: 'free_rent_month'; value: number; amortize_months: number }
@@ -87,13 +88,13 @@ export function computeRentCeiling(input: RentCeilingInput): RentCeiling | null 
   const demand_lo = Math.round(captured == null ? anchor.monthly_revenue : Math.min(anchor.monthly_revenue, captured));
   const cm = f.contribution_margin;
   const non_rent_fixed = Math.max(0, Math.round(f.fixed_cost.total - (f.fixed_cost.rent ?? 0)));
-  const target = p.target_ratio[archetypeFor(input.cuisine).id] ?? p.target_ratio.default;
+  const target = rentTargetRatioFor(input.cuisine);
 
   // `safe` is the target-occupancy rent on conservative demand — the same
   // arithmetic as finance.max_rent_for_10pct_usd, so the checklist condition
   // and this page quote one number. `critical` is where the site stops making
   // money; when it sits below `safe` the site cannot afford its own target.
-  const safe = usd(demand_lo * target);
+  const safe = rentCeilingSafe(anchor.monthly_revenue, captured, target) ?? usd(demand_lo * target);
   const critical = usd(demand_lo * cm - non_rent_fixed);
   const affordable = critical >= safe && critical > 0;
   const baseRev = base && base.monthly_revenue > 0 ? Math.round(captured == null ? base.monthly_revenue : Math.min(base.monthly_revenue, captured)) : null;
@@ -159,7 +160,23 @@ export function backfillRentCeiling<M extends ReportModel>(model: M): M {
  * arithmetic on fields every stored model carries.
  */
 export function backfillValueModules<M extends ReportModel>(model: M): M {
-  const withRent = backfillRentCeiling(model);
+  let withRent = backfillRentCeiling(model);
+  // 审计 §3.1: a stored model from before the registry may carry "captured × 10 %"
+  // on the summary pages and the conservative ceiling on the rent page. One number.
+  const safe = withRent.value_modules?.rent_ceiling?.safe ?? null;
+  if (safe != null && withRent.finance?.max_rent_for_10pct_usd !== safe) {
+    const ratio = withRent.value_modules?.rent_ceiling?.target_ratio ?? withRent.finance.rent_target_ratio ?? 0.1;
+    // The stored no-rent condition quoted the old "captured × 10 %" number; re-issue it from the registry.
+    const conditions = withRent.finance.rent_excluded
+      ? withRent.score.conditions.map((c) => (c.dimension === 'financial_viability' && c.value != null && c.value !== safe ? rentNotProvidedCondition(safe, ratio) : c))
+      : withRent.score.conditions;
+    const risks = withRent.risks.map((r) =>
+      r.risk_zh.startsWith('未提供月租') && r.impact_usd != null
+        ? { ...r, impact_usd: null, impact_formula_zh: null, impact_formula_en: null, unquantified_zh: `租金上限 $${safe.toLocaleString()} 是谈判目标，不是损失金额；真实月租未知，无法计量`, unquantified_en: `The rent ceiling $${safe.toLocaleString()} is a negotiation target, not a loss; the actual rent is unknown, so no amount can be derived` }
+        : r,
+    );
+    withRent = { ...withRent, finance: { ...withRent.finance, max_rent_for_10pct_usd: safe, rent_target_ratio: ratio }, score: { ...withRent.score, conditions }, risks };
+  }
   if (withRent.value_modules?.robustness) return withRent;
   if (!withRent.score?.dimensions?.length || !withRent.finance) return withRent;
   return { ...withRent, value_modules: { ...withRent.value_modules, robustness: computeDecisionRobustness(withRent) } };

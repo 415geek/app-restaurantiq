@@ -1,0 +1,2828 @@
+{
+  "geo": {
+    "zcta": "94116",
+    "block": "060750308005009",
+    "metro": "sf-bay",
+    "state": "06",
+    "tract": "06075030800",
+    "county": "06075",
+    "block_group": "060750308005",
+    "county_name": "San Francisco County"
+  },
+  "meta": {
+    "tier": "precheck",
+    "cost_usd": 0.176,
+    "language": "zh",
+    "report_id": "93963e5c-a203-4315-b496-bf3910db6cb7",
+    "data_as_of": "ACS 2023 5-year · Overture — · Google 2026-12-02",
+    "elapsed_ms": 64879,
+    "degradations": [
+      "concept_unconfirmed:other_chinese"
+    ],
+    "generated_at": "2026-12-02T10:06:35.521Z",
+    "cost_breakdown": {
+      "D6": 0,
+      "llm": 0.176
+    },
+    "engine_version": "360.1.0",
+    "narrative_pass": "llm",
+    "precheck_reasons": [
+      "竞品源不可用：D5 iq_poi 未加载：运行 scripts/load_overture.py --metro sf-bay；D6 Google Places 调用失败（PERMISSION_DENIED: The caller does not have permission）：评分类指标标「未获取」",
+      "置信度 55 < 60",
+      "D5 状态 failed：iq_poi 未加载：运行 scripts/load_overture.py --metro sf-bay",
+      "[integrity] 竞品守卫：竞品源不可用：D5 iq_poi 未加载：运行 scripts/load_overture.py --metro sf-bay；D6 Google Places 调用失败（PERMISSION_DENIED: The caller does not have permission）：评分类指标标「未获取」"
+    ],
+    "narrative_language": "zh"
+  },
+  "input": {
+    "lat": 37.742893125562,
+    "lng": -122.475498460404,
+    "sqft": null,
+    "seats": null,
+    "address": "2406 19th Ave, San Francisco, CA 94116",
+    "cuisine": "other_chinese",
+    "audience": "chinese",
+    "rent_usd": null,
+    "capex_usd": null,
+    "ticket_in": null,
+    "range_class": "regular",
+    "delivery_ratio": null,
+    "parking_spaces": null,
+    "existing_stores": [],
+    "matched_address": "2406 19TH AVE, SAN FRANCISCO, CA, 94116",
+    "ticket_delivery": null,
+    "concept_category": "chinese_regional",
+    "cuisine_label_en": "Chinese · other",
+    "cuisine_label_es": "China · otra",
+    "cuisine_label_zh": "中餐 · 其他"
+  },
+  "risks": [
+    {
+      "id": 1,
+      "prob": "high",
+      "hedge": "在「补充信息」里填写月租后重新生成；租金以本报告给出的上限为目标",
+      "risk_en": "Monthly rent not provided: occupancy cost cannot be assessed; break-even excludes rent",
+      "risk_zh": "未提供月租：占用成本比无法评估，保本线不含租金",
+      "trigger": "—",
+      "impact_usd": 83524,
+      "unquantified_en": null,
+      "unquantified_zh": null,
+      "impact_formula_en": "Captured monthly demand $835,235 × 10% = $83,524 affordable monthly rent — a monthly occupancy cost that is currently unknown",
+      "impact_formula_zh": "捕获月需求 $835,235 × 10% = 可承受月租上限 $83,524；这笔月度占用成本目前完全未知"
+    },
+    {
+      "id": 2,
+      "prob": "medium",
+      "hedge": "正式签约前用等时圈复核",
+      "risk_en": "Trade area uses straight-line radii (isochrones unavailable); demand may be overstated",
+      "risk_zh": "商圈为直线半径近似（等时圈未获取），人口与需求可能高估",
+      "trigger": "—",
+      "impact_usd": null,
+      "unquantified_en": "No isochrone boundary was retrieved, so there is no second boundary to compare against and the overstatement cannot be sized",
+      "unquantified_zh": "等时圈未获取，没有第二套边界可以对比，高估了多少无法算出",
+      "impact_formula_en": null,
+      "impact_formula_zh": null
+    },
+    {
+      "id": 3,
+      "prob": "medium",
+      "hedge": "租约加入施工期租金减免条款",
+      "risk_en": "6 nearby projects under construction / approved: construction-period disruption, upside on delivery (excluded from current demand)",
+      "risk_zh": "周边有 6 个在建 / 已批项目：施工期客流受影响，交付后需求上行（未计入当前需求）",
+      "trigger": "施工围挡影响门面 / 停车",
+      "impact_usd": null,
+      "unquantified_en": "Neither the construction schedule nor the hoarding footprint is available, so the size of the traffic disruption cannot be derived",
+      "unquantified_zh": "施工的工期与围挡范围未获取，客流影响的幅度算不出来",
+      "impact_formula_en": null,
+      "impact_formula_zh": null
+    },
+    {
+      "id": 4,
+      "prob": "medium",
+      "hedge": "取得装修 / 设备报价后重跑报告",
+      "risk_en": "CapEx not provided: payback cannot be assessed",
+      "risk_zh": "未提供 CapEx：回收期无法评估",
+      "trigger": "—",
+      "impact_usd": null,
+      "unquantified_en": "No build-out or equipment budget was provided, so neither the payback nor the amount at stake can be derived",
+      "unquantified_zh": "未提供装修与设备投入，回收期和投入金额都算不出来",
+      "impact_formula_en": null,
+      "impact_formula_zh": null
+    }
+  ],
+  "score": {
+    "total": 75.6,
+    "verdict": "INSUFFICIENT_DATA",
+    "conditions": [
+      {
+        "value": 83524,
+        "text_en": "Add the actual monthly rent and regenerate: this report assumes no rent, the break-even excludes rent; at 10% occupancy cost the rent ceiling is about $83,524",
+        "text_zh": "补充实际月租后重新生成：本报告未假设任何租金，保本线不含租金；按 10% 占用成本，月租上限约 $83,524",
+        "dimension": "financial_viability"
+      },
+      {
+        "value": null,
+        "text_en": "Verify parking count and evening availability; design for drive-in guests when no rail is walkable",
+        "text_zh": "核实停车位数量与晚市可用性；无轨道站时以车流客为主设计动线",
+        "dimension": "access_traffic"
+      }
+    ],
+    "dimensions": [
+      {
+        "id": "demand_coverage",
+        "score": 95,
+        "weight": 25,
+        "drivers": [
+          "coverage_ratio=7.54"
+        ],
+        "label_en": "Demand Coverage",
+        "label_zh": "需求覆盖",
+        "weighted": 23.75
+      },
+      {
+        "id": "audience_fit",
+        "score": 80.8,
+        "weight": 15,
+        "drivers": [
+          "中文家庭占比 27.9% vs 阈值 10%（regular）",
+          "收入中位 $162,729 vs 价位 $$ 理想 ≥ $90,000",
+          "有孩家庭占比 21%"
+        ],
+        "label_en": "Audience Fit",
+        "label_zh": "客群匹配",
+        "weighted": 12.12
+      },
+      {
+        "id": "competitive_position",
+        "score": 80,
+        "weight": 20,
+        "drivers": [
+          "集聚分 70（walk10 内 L1+L2 11 家）",
+          "L1 均分 2.9 < 4 → 品质机会 +10"
+        ],
+        "label_en": "Competitive Position",
+        "label_zh": "竞争态势",
+        "weighted": 16
+      },
+      {
+        "id": "access_traffic",
+        "score": 50.7,
+        "weight": 15,
+        "drivers": [
+          "walk10 岗位 5719",
+          "轨道站步行可达 否",
+          "AADT 未获取",
+          "停车 —（none）"
+        ],
+        "label_en": "Access & Traffic",
+        "label_zh": "可达与流量",
+        "weighted": 7.61
+      },
+      {
+        "id": "financial_viability",
+        "score": 50,
+        "weight": 15,
+        "drivers": [
+          "租金未提供，财务维度按中性 50 分"
+        ],
+        "label_en": "Financial Viability",
+        "label_zh": "财务可行",
+        "weighted": 7.5
+      },
+      {
+        "id": "occasion_delivery",
+        "score": 86,
+        "weight": 10,
+        "drivers": [
+          "业态时段分布 早市 0% / 午市 40% / 午后 5% / 晚市 55%：午市看 walk10 岗位 5719，其余时段看居民与过路客",
+          "drive5 户密度 5010 户/平方英里",
+          "L1 提供外卖比例 未获取（中性）"
+        ],
+        "label_en": "Occasion & Delivery",
+        "label_zh": "场景与外卖",
+        "weighted": 8.6
+      }
+    ],
+    "alternatives": [
+      {
+        "total": 78.3,
+        "cuisine": "dessert",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Dessert",
+        "label_es": "Postres",
+        "label_zh": "甜品 / 糖水"
+      },
+      {
+        "total": 78.2,
+        "cuisine": "bakery",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Bakery",
+        "label_es": "Panadería",
+        "label_zh": "面包 / 烘焙"
+      },
+      {
+        "total": 78.2,
+        "cuisine": "coffee",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Coffee shop",
+        "label_es": "Cafetería",
+        "label_zh": "咖啡"
+      },
+      {
+        "total": 75.6,
+        "cuisine": "cantonese",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Cantonese",
+        "label_es": "Cantonesa",
+        "label_zh": "粤菜"
+      },
+      {
+        "total": 75.6,
+        "cuisine": "other_chinese",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Chinese · other",
+        "label_es": "China · otra",
+        "label_zh": "中餐 · 其他"
+      },
+      {
+        "total": 73.6,
+        "cuisine": "sichuan",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Sichuan",
+        "label_es": "Sichuan",
+        "label_zh": "川菜"
+      },
+      {
+        "total": 72.8,
+        "cuisine": "dongbei",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Northeastern Chinese",
+        "label_es": "China del noreste",
+        "label_zh": "东北菜"
+      },
+      {
+        "total": 69.1,
+        "cuisine": "taiwanese",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Taiwanese",
+        "label_es": "Taiwanesa",
+        "label_zh": "台湾菜"
+      },
+      {
+        "total": 68.3,
+        "cuisine": "yunnan_guizhou",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Yunnan / Guizhou",
+        "label_es": "Yunnan / Guizhou",
+        "label_zh": "云贵菜"
+      },
+      {
+        "total": 68.3,
+        "cuisine": "xinjiang",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Xinjiang / Northwest Chinese",
+        "label_es": "Xinjiang / Noroeste de China",
+        "label_zh": "新疆菜 / 西北菜"
+      },
+      {
+        "total": 68.3,
+        "cuisine": "chaoshan",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Chaoshan / Teochew",
+        "label_es": "Chaoshan / Teochew",
+        "label_zh": "潮汕菜"
+      },
+      {
+        "total": 63.3,
+        "cuisine": "hunan",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Hunan",
+        "label_es": "Hunan",
+        "label_zh": "湘菜"
+      },
+      {
+        "total": 63.3,
+        "cuisine": "shanghai",
+        "verdict": "CONDITIONAL_GO",
+        "label_en": "Shanghai / Jiangnan",
+        "label_es": "Shanghái / Jiangnan",
+        "label_zh": "上海 / 江浙"
+      }
+    ],
+    "cannibalization": [],
+    "user_cuisine_rank": 5
+  },
+  "access": {
+    "aadt": [],
+    "parking": {
+      "source": "none",
+      "spaces": null
+    },
+    "transit": [
+      {
+        "name": "Balboa Park",
+        "system": "BART",
+        "distance_m": 3416,
+        "avg_weekday_exits": 5500
+      },
+      {
+        "name": "Glen Park",
+        "system": "BART",
+        "distance_m": 3825,
+        "avg_weekday_exits": 3500
+      },
+      {
+        "name": "Daly City",
+        "system": "BART",
+        "distance_m": 4131,
+        "avg_weekday_exits": 4300
+      }
+    ],
+    "commute_mix": {
+      "walk": 0.046,
+      "transit": 0.214,
+      "drove_alone": 0.336
+    }
+  },
+  "demand": {
+    "huff": {
+      "beta": 1.5,
+      "alpha": 1,
+      "competitor_set": 24,
+      "site_attractiveness": 3.651
+    },
+    "by_ring": [
+      {
+        "ring": "drive15",
+        "share": 0.468,
+        "monthly_usd": 344256
+      },
+      {
+        "ring": "drive10",
+        "share": 0.447,
+        "monthly_usd": 328355
+      },
+      {
+        "ring": "drive5",
+        "share": 0.058,
+        "monthly_usd": 42380
+      },
+      {
+        "ring": "walk10",
+        "share": 0.027,
+        "monthly_usd": 20000
+      }
+    ],
+    "dayparts": [
+      {
+        "id": "breakfast",
+        "share": 0,
+        "monthly_usd": 0
+      },
+      {
+        "id": "lunch",
+        "share": 0.414,
+        "monthly_usd": 345924
+      },
+      {
+        "id": "afternoon",
+        "share": 0.049,
+        "monthly_usd": 40776
+      },
+      {
+        "id": "dinner",
+        "share": 0.537,
+        "monthly_usd": 448535
+      }
+    ],
+    "lunch_usd": 345924,
+    "dinner_usd": 448535,
+    "cuisine_share": 0.445,
+    "coverage_ratio": 7.535,
+    "captured_covers_day": 1392,
+    "captured_monthly_usd": 835235,
+    "cuisine_share_method": "供给份额 ≈ 需求份额：按评论数 log 权重（D5+D6），Laplace 平滑，[3%,50%] 截断"
+  },
+  "finance": {
+    "method": "seats×turns 单一口径；保本 = 固定成本 ÷ 边际贡献率；安全线 = 保本 × 1.28",
+    "scenarios": [
+      {
+        "id": "pessimistic",
+        "seats": 51,
+        "days_open": 30,
+        "ticket_in": 18,
+        "orders_day": 382.5,
+        "vs_breakeven": 1.919,
+        "turns_per_day": 6,
+        "delivery_ratio": 0.2,
+        "monthly_revenue": 212747,
+        "ticket_delivery": 20.7,
+        "dine_in_covers_day": 306,
+        "delivery_orders_day": 76.5
+      },
+      {
+        "id": "base",
+        "seats": 51,
+        "days_open": 30,
+        "ticket_in": 20,
+        "orders_day": 544,
+        "vs_breakeven": 3.055,
+        "turns_per_day": 8,
+        "delivery_ratio": 0.25,
+        "monthly_revenue": 338640,
+        "ticket_delivery": 23,
+        "dine_in_covers_day": 408,
+        "delivery_orders_day": 136
+      },
+      {
+        "id": "optimistic",
+        "seats": 51,
+        "days_open": 30,
+        "ticket_in": 21,
+        "orders_day": 728.6,
+        "vs_breakeven": 4.327,
+        "turns_per_day": 10,
+        "delivery_ratio": 0.3,
+        "monthly_revenue": 479655,
+        "ticket_delivery": 24.15,
+        "dine_in_covers_day": 510,
+        "delivery_orders_day": 218.6
+      }
+    ],
+    "fixed_cost": {
+      "pos": 699,
+      "misc": 2184,
+      "rent": null,
+      "labor": 53893,
+      "total": 62629,
+      "insurance": 1048,
+      "marketing": 2184,
+      "utilities": 2621
+    },
+    "rent_source": "not_provided",
+    "sensitivity": [
+      {
+        "id": "rent_per_1000",
+        "label_en": "Each +$1,000 rent",
+        "label_zh": "月租每 +$1,000",
+        "breaks_breakeven": false,
+        "monthly_revenue_delta": -1770
+      },
+      {
+        "id": "turns_minus_05",
+        "label_en": "Turns −0.5",
+        "label_zh": "翻台 −0.5",
+        "breaks_breakeven": false,
+        "monthly_revenue_delta": -21165
+      },
+      {
+        "id": "ticket_minus_125",
+        "label_en": "Ticket −12.5%",
+        "label_zh": "客单价 −12.5%",
+        "breaks_breakeven": false,
+        "monthly_revenue_delta": -42330
+      },
+      {
+        "id": "delivery_plus_15pt",
+        "label_en": "Delivery +15 pt",
+        "label_zh": "外卖占比 +15pt",
+        "breaks_breakeven": false,
+        "monthly_revenue_delta": 93840
+      }
+    ],
+    "rent_excluded": true,
+    "revenue_basis": "demand_capture",
+    "variable_rate": 0.435,
+    "inputs_missing": [
+      "seats(按原型默认)",
+      "ticket_in(取菜系默认)",
+      "ticket_delivery(=堂食×1.15)",
+      "delivery_ratio(默认 25%)",
+      "rent(未提供)",
+      "seats/sqft(未提供 → 情景按模型捕获需求标定)",
+      "capex(缺 → 回收期隐藏)"
+    ],
+    "payback_months": null,
+    "safety_monthly": 141885,
+    "breakeven_monthly": 110848,
+    "contribution_margin": 0.565,
+    "occupancy_cost_ratio": null,
+    "max_rent_for_10pct_usd": 83524
+  },
+  "sources": [
+    {
+      "id": "D1",
+      "name": "Geocode · Census geography",
+      "source": "U.S. Census Bureau Geocoder (Public_AR_Current / Current_Current, layers=all)",
+      "status": "ok",
+      "license": "Public domain (U.S. Census Bureau)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.770Z",
+      "coverage_note": "缓存命中（census）；tract 06075030800 / BG 060750308005"
+    },
+    {
+      "id": "D2",
+      "name": "Census ACS 5-year (block group + tract)",
+      "source": "U.S. Census Bureau ACS 5-year 2023 (block group + tract, api.census.gov) + TIGERweb Tracts_Blocks",
+      "status": "ok",
+      "license": "Public domain (U.S. Census Bureau ACS / TIGERweb)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:24.025Z",
+      "coverage_note": "ACS 2023 5 年；地理来自 D1 tract/BG（tract 06075030800），不按 ZIP 查询；county 06075 block group 681 行；tract 级华裔祖源 B02018 244 行 → 按 BG 人口份额下推；BG 几何 680/681（bbox 内 680 个，半径 9656 m）"
+    },
+    {
+      "id": "D3",
+      "name": "LEHD LODES v8 workplace population",
+      "source": "LEHD LODES v8 WAC (iq_lodes_wac · 2022/2021)",
+      "status": "partial",
+      "license": "Public domain (U.S. Census Bureau · LEHD)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:27.123Z",
+      "coverage_note": "iq_lodes_wac 无 2022/2021 年数据 → LODES 未加载 → 用 ACS B08301 反推 (置信度 0.5)。涉及 243 个 tract；by_block 为空，日间人口由 Phase 2 按 ACS 通勤者估算并标注。",
+      "degraded_from": "lodes_wac"
+    },
+    {
+      "id": "D4",
+      "name": "Isochrones (walk 10 / drive 5 · 10 · 15)",
+      "source": "直线半径（defaults.yaml rings.fallback_radius_mi）",
+      "status": "partial",
+      "license": "Mapbox Terms of Service (isochrone geometry; free tier)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.771Z",
+      "coverage_note": "[直线半径] 4/4 个圈层以直线半径替代等时圈（walk10=0.5 mi、drive5=1 mi、drive10=3 mi、drive15=5 mi）；原因：MAPBOX_TOKEN 未设置。覆盖人口/竞品数按圆形估算，非路网可达范围。",
+      "degraded_from": "mapbox"
+    },
+    {
+      "id": "D5",
+      "name": "Overture Maps Places (POI base map)",
+      "source": "Supabase iq_poi",
+      "status": "failed",
+      "license": "Overture Maps Places · CDLA-Permissive-2.0 (sources ODbL/CC-BY where noted in sources_json)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:23.614Z",
+      "coverage_note": "iq_poi 未加载：运行 scripts/load_overture.py --metro sf-bay"
+    },
+    {
+      "id": "D6",
+      "name": "Google Places (freshness & quality)",
+      "source": "Google Places API (New) Nearby / Text Search · Pro field mask",
+      "status": "failed",
+      "license": "Google Maps Platform ToS (Places API (New) Nearby / Text Search; Pro fields + places.reviews for the §4.2 category-gap text probe)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.981Z",
+      "coverage_note": "Google Places 调用失败（PERMISSION_DENIED: The caller does not have permission）：评分类指标标「未获取」"
+    },
+    {
+      "id": "D7",
+      "name": "Traffic proxy (review-count snapshots)",
+      "source": "iq_poi_snapshot",
+      "status": "ok",
+      "license": "Derived from Google Places rating counts (internal monthly snapshots); relative tiers only",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:25.342Z",
+      "coverage_note": "无需评估的地点（placeIds 为空）。"
+    },
+    {
+      "id": "D8",
+      "name": "Rent comps",
+      "source": "Rent comps · 搜索缓存",
+      "status": "partial",
+      "license": "Web search snippets + user-supplied listings (fair use; quoted asking rates)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:23.156Z",
+      "coverage_note": "样本 1 条（挂牌 0 · 搜索 1），中位 $1.65/SF/mo；[样本不足] 比价样本 1 < 3 → premium_pct 不计算；用户未提供租金与面积 → 标的 $/SF 未知"
+    },
+    {
+      "id": "D9",
+      "name": "Transit & traffic counts",
+      "source": "BART/Caltrain station table (lib/iq/params/bart_stations.json)",
+      "status": "partial",
+      "license": "BART / Caltrain open data (station list) · Caltrans Traffic Census (public)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:23.460Z",
+      "coverage_note": "步行 800 m 内 0 站；最近站 BART Balboa Park 3416 m；BART 客流为 FY2024 近似值（±15%）；Caltrans AADT 查询失败（caltrans: Unable to complete operation.）"
+    },
+    {
+      "id": "D10",
+      "name": "BLS Consumer Expenditure Survey",
+      "source": "U.S. BLS Consumer Expenditure Survey 2023, Table 1101 (quintiles of income before taxes)",
+      "status": "ok",
+      "license": "Public domain (U.S. Bureau of Labor Statistics)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.822Z",
+      "coverage_note": "CEX 2023 五分位均值（静态表，scripts/refresh-cex.ts 刷新）；收入轴为税后均值，引擎输入 B19013 为税前中位数，未做税负换算；最高分位以上按最高分位占比外推，封顶 1.2× 最高分位"
+    },
+    {
+      "id": "D11",
+      "name": "Development pipeline",
+      "source": "Web search (缓存) · 2026",
+      "status": "ok",
+      "license": "Web search snippets (fair use; links to original planning / news pages)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:23.135Z",
+      "coverage_note": "6 个项目线索（6 个含交付时间，3 个含规模）· 搜索结果 10 条；在建/已批项目仅作供给侧风险提示，不计入当前需求，交付时间/规模来自摘要正则，需人工核对"
+    },
+    {
+      "id": "D12",
+      "name": "User inputs",
+      "source": "User form input",
+      "status": "ok",
+      "license": "User-provided",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.502Z",
+      "coverage_note": "已提供：无；缺失：月租、面积、座位数、CapEx、堂食客单价、外卖客单价、外卖占比、车位数；业态：文本 \"all you can eat 煲仔饭\" 未确认 → other_chinese；缺 CapEx → 回收期隐藏；缺租金或面积 → 标的 $/SF 与租金溢价不计算"
+    },
+    {
+      "id": "D13",
+      "name": "Yelp Fusion (second competitor retrieval source)",
+      "source": "Yelp Fusion /businesses/search",
+      "status": "ok",
+      "license": "Yelp Fusion API Terms of Use (display requires attribution; data may not be redistributed)",
+      "cost_usd": 0,
+      "fetched_at": "2026-12-02T10:06:22.823Z",
+      "coverage_note": "Yelp 别名检索 3 条（中餐 / Chinese restaurant / 中餐厅），半径 1600 m，去重后 31 家。3 条触及单次返回上限，范围未穷尽。"
+    }
+  ],
+  "audience": {
+    "segments": [
+      {
+        "id": "chinese_family",
+        "basis": "中文家庭 × 有孩家庭（主商圈家庭数占比，指数对标全县同一算法）",
+        "index": 156,
+        "share": 0.285
+      },
+      {
+        "id": "commuter_professional",
+        "basis": "白天岗位 ÷ 常住人口（主商圈家庭数占比，指数对标全县同一算法）",
+        "index": 102,
+        "share": 0.107
+      },
+      {
+        "id": "young_chinese",
+        "basis": "中文家庭 × 25–44 岁（主商圈家庭数占比，指数对标全县同一算法）",
+        "index": 111,
+        "share": 0.31
+      },
+      {
+        "id": "non_chinese_explorer",
+        "basis": "非中文家庭（主商圈家庭数占比，指数对标全县同一算法）",
+        "index": 69,
+        "share": 0.298
+      }
+    ],
+    "lunch_dinner_split": [
+      0.44,
+      0.56
+    ]
+  },
+  "conclusion": {
+    "basis": "demand_capture",
+    "overall": 75.6,
+    "verdict": "INSUFFICIENT_DATA",
+    "scenarios": [
+      {
+        "id": "pessimistic",
+        "vs_breakeven": 1.919,
+        "monthly_revenue": 212747
+      },
+      {
+        "id": "base",
+        "vs_breakeven": 3.055,
+        "monthly_revenue": 338640
+      },
+      {
+        "id": "optimistic",
+        "vs_breakeven": 4.327,
+        "monthly_revenue": 479655
+      }
+    ],
+    "data_as_of": "ACS 2023 5-year · Overture — · Google 2026-12-02",
+    "dimensions": [
+      {
+        "id": "demand_coverage",
+        "score": 95,
+        "weight": 25,
+        "weighted": 23.75
+      },
+      {
+        "id": "audience_fit",
+        "score": 80.8,
+        "weight": 15,
+        "weighted": 12.12
+      },
+      {
+        "id": "competitive_position",
+        "score": 80,
+        "weight": 20,
+        "weighted": 16
+      },
+      {
+        "id": "access_traffic",
+        "score": 50.7,
+        "weight": 15,
+        "weighted": 7.61
+      },
+      {
+        "id": "financial_viability",
+        "score": 50,
+        "weight": 15,
+        "weighted": 7.5
+      },
+      {
+        "id": "occasion_delivery",
+        "score": 86,
+        "weight": 10,
+        "weighted": 8.6
+      }
+    ],
+    "fixed_cost": {
+      "pos": 699,
+      "misc": 2184,
+      "rent": null,
+      "labor": 53893,
+      "total": 62629,
+      "insurance": 1048,
+      "marketing": 2184,
+      "utilities": 2621
+    },
+    "snapshot_id": "93963e5c-a203-4315-b496-bf3910db6cb7@2026-12-02T10:06:35.521Z",
+    "rent_excluded": true,
+    "safety_monthly": 141885,
+    "breakeven_monthly": 110848,
+    "data_confidence_pct": 55,
+    "occupancy_cost_ratio": null
+  },
+  "confidence": {
+    "level": "low",
+    "total": 55,
+    "components": {
+      "acs": {
+        "note": "ACS 2023 5 年；地理来自 D1 tract/BG（tract 06075030800），不按 ZIP 查询；county 06075 block group 681 行；tract 级华裔祖源 B02018 244 行 → 按 BG 人口份额下推；BG 几何 680/681（bbox 内 680 个，半径 9656 m）",
+        "weight": 20,
+        "quality": 1
+      },
+      "transit": {
+        "note": "步行 800 m 内 0 站；最近站 BART Balboa Park 3416 m；BART 客流为 FY2024 近似值（±15%）；Caltrans AADT 查询失败（caltrans: Unable to complete operation.）",
+        "weight": 5,
+        "quality": 0.5
+      },
+      "rent_comps": {
+        "note": "样本 1 条（挂牌 0 · 搜索 1），中位 $1.65/SF/mo；[样本不足] 比价样本 1 < 3 → premium_pct 不计算；用户未提供租金与面积 → 标的 $/SF 未知",
+        "weight": 15,
+        "quality": 0.5
+      },
+      "competitors": {
+        "note": "竞品守卫未通过",
+        "weight": 25,
+        "quality": 0
+      },
+      "daytime_pop": {
+        "note": "iq_lodes_wac 无 2022/2021 年数据 → LODES 未加载 → 用 ACS B08301 反推 (置信度 0.5)。涉及 243 个 tract；by_block 为空，日间人口由 Phase 2 按 ACS 通勤者估算并标注。",
+        "weight": 10,
+        "quality": 0.5
+      },
+      "user_inputs": {
+        "note": "用户提供 0/3（租金/面积/座位）",
+        "weight": 5,
+        "quality": 0
+      },
+      "dev_pipeline": {
+        "note": "6 个项目线索（6 个含交付时间，3 个含规模）· 搜索结果 10 条；在建/已批项目仅作供给侧风险提示，不计入当前需求，交付时间/规模来自摘要正则，需人工核对",
+        "weight": 5,
+        "quality": 1
+      },
+      "traffic_proxy": {
+        "note": "无需评估的地点（placeIds 为空）。",
+        "weight": 15,
+        "quality": 1
+      }
+    }
+  },
+  "trade_area": {
+    "rings": [
+      {
+        "hh": 4620,
+        "id": "walk10",
+        "pop": 12151,
+        "jobs": 5719,
+        "method": "radius",
+        "minutes": 10,
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.47549846040397,
+                37.75012970471919
+              ],
+              [
+                -122.47460138306076,
+                37.750094855213426
+              ],
+              [
+                -122.4737129475771,
+                37.74999064241385
+              ],
+              [
+                -122.47284171249004,
+                37.749818070236685
+              ],
+              [
+                -122.47199607049777,
+                37.74957880111726
+              ],
+              [
+                -122.47118416754773,
+                37.74927513998174
+              ],
+              [
+                -122.47041382431166,
+                37.74891001202507
+              ],
+              [
+                -122.46969246080653,
+                37.74848693451003
+              ],
+              [
+                -122.46902702489001,
+                37.74800998286023
+              ],
+              [
+                -122.46842392532079,
+                37.74748375137479
+              ],
+              [
+                -122.4678889700291,
+                37.74691330894453
+              ],
+              [
+                -122.46742731019276,
+                37.74630415019755
+              ],
+              [
+                -122.46704339065701,
+                37.745662142546294
+              ],
+              [
+                -122.46674090717363,
+                37.74499346964722
+              ],
+              [
+                -122.46652277087082,
+                37.74430457181919
+              ],
+              [
+                -122.46639108029245,
+                37.74360208399542
+              ],
+              [
+                -122.46634710127358,
+                37.74289277180724
+              ],
+              [
+                -122.46639125484262,
+                37.74218346641636
+              ],
+              [
+                -122.46652311326329,
+                37.74148099872327
+              ],
+              [
+                -122.46674140425046,
+                37.740792133585686
+              ],
+              [
+                -122.4670440233158,
+                37.740123504680554
+              ],
+              [
+                -122.46742805412089,
+                37.739481550636064
+              ],
+              [
+                -122.46788979663768,
+                37.73887245304863
+              ],
+              [
+                -122.4684248028438,
+                37.738302076980325
+              ],
+              [
+                -122.46902791960474,
+                37.737775914509
+              ],
+              [
+                -122.46969333832953,
+                37.73729903187334
+              ],
+              [
+                -122.4704146509203,
+                37.73687602072025
+              ],
+              [
+                -122.47118491147586,
+                37.73651095392311
+              ],
+              [
+                -122.4719967031566,
+                37.736207346394366
+              ],
+              [
+                -122.47284220956686,
+                37.73596812126889
+              ],
+              [
+                -122.47371328996957,
+                37.73579558178217
+              ],
+              [
+                -122.47460155761092,
+                37.73569138911327
+              ],
+              [
+                -122.47549846040397,
+                37.735656546404805
+              ],
+              [
+                -122.47639536319707,
+                37.73569138911327
+              ],
+              [
+                -122.47728363083837,
+                37.73579558178217
+              ],
+              [
+                -122.47815471124113,
+                37.73596812126889
+              ],
+              [
+                -122.47900021765139,
+                37.736207346394366
+              ],
+              [
+                -122.47981200933214,
+                37.73651095392311
+              ],
+              [
+                -122.48058226988769,
+                37.73687602072025
+              ],
+              [
+                -122.48130358247846,
+                37.73729903187334
+              ],
+              [
+                -122.48196900120325,
+                37.737775914509
+              ],
+              [
+                -122.4825721179642,
+                37.738302076980325
+              ],
+              [
+                -122.48310712417032,
+                37.73887245304863
+              ],
+              [
+                -122.48356886668711,
+                37.739481550636064
+              ],
+              [
+                -122.48395289749214,
+                37.740123504680554
+              ],
+              [
+                -122.48425551655754,
+                37.740792133585686
+              ],
+              [
+                -122.4844738075447,
+                37.74148099872327
+              ],
+              [
+                -122.48460566596532,
+                37.74218346641636
+              ],
+              [
+                -122.48464981953441,
+                37.74289277180724
+              ],
+              [
+                -122.48460584051554,
+                37.74360208399542
+              ],
+              [
+                -122.48447414993717,
+                37.74430457181919
+              ],
+              [
+                -122.48425601363436,
+                37.74499346964722
+              ],
+              [
+                -122.48395353015098,
+                37.745662142546294
+              ],
+              [
+                -122.48356961061518,
+                37.74630415019755
+              ],
+              [
+                -122.4831079507789,
+                37.74691330894453
+              ],
+              [
+                -122.4825729954872,
+                37.74748375137479
+              ],
+              [
+                -122.48196989591793,
+                37.74800998286023
+              ],
+              [
+                -122.48130446000141,
+                37.74848693451003
+              ],
+              [
+                -122.48058309649628,
+                37.74891001202507
+              ],
+              [
+                -122.47981275326026,
+                37.74927513998174
+              ],
+              [
+                -122.47900085031023,
+                37.74957880111726
+              ],
+              [
+                -122.47815520831796,
+                37.749818070236685
+              ],
+              [
+                -122.4772839732309,
+                37.74999064241385
+              ],
+              [
+                -122.47639553774724,
+                37.750094855213426
+              ],
+              [
+                -122.47549846040397,
+                37.75012970471919
+              ]
+            ]
+          ]
+        },
+        "radius_mi": 0.5,
+        "area_sq_mi": 0.78,
+        "avg_hh_size": 2.63,
+        "chinese_pop": 4682,
+        "jobs_method": "acs_b08301_estimate",
+        "block_groups": 17,
+        "family_share": 0.223,
+        "renter_share": 0.346,
+        "median_income": 154880,
+        "age_25_44_share": 0.264,
+        "chinese_hh_share": 0.385,
+        "chinese_spend_usd": 6818608,
+        "cuisine_demand_usd": 3034280,
+        "restaurant_spend_usd": 26237511
+      },
+      {
+        "hh": 15731,
+        "id": "drive5",
+        "pop": 42926,
+        "jobs": 22051,
+        "method": "radius",
+        "minutes": 5,
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.47549846040397,
+                37.75736628387638
+              ],
+              [
+                -122.4737041310882,
+                37.75729657806446
+              ],
+              [
+                -122.47192709220565,
+                37.75708813232565
+              ],
+              [
+                -122.47018446728629,
+                37.75674295526689
+              ],
+              [
+                -122.46849304767562,
+                37.756264373016435
+              ],
+              [
+                -122.46686913048222,
+                37.755656997119026
+              ],
+              [
+                -122.46532836132701,
+                37.754926680026564
+              ],
+              [
+                -122.46388558342107,
+                37.75408045861695
+              ],
+              [
+                -122.4625546944344,
+                37.7531264862895
+              ],
+              [
+                -122.46134851254129,
+                37.75207395429624
+              ],
+              [
+                -122.46027865293655,
+                37.750933003072156
+              ],
+              [
+                -122.45935541601347,
+                37.74971462442432
+              ],
+              [
+                -122.45858768827867,
+                37.74843055552796
+              ],
+              [
+                -122.45798285695383,
+                37.7470931657555
+              ],
+              [
+                -122.4575467390797,
+                37.74571533743426
+              ],
+              [
+                -122.45728352579545,
+                37.744310341685285
+              ],
+              [
+                -122.45719574231816,
+                37.742891710542985
+              ],
+              [
+                -122.45728422399606,
+                37.741473106589865
+              ],
+              [
+                -122.45754810864963,
+                37.7400681913636
+              ],
+              [
+                -122.45798484526114,
+                37.73869049380415
+              ],
+              [
+                -122.45859021891386,
+                37.73735328000745
+              ],
+              [
+                -122.45935839172569,
+                37.73606942553816
+              ],
+              [
+                -122.46028195937089,
+                37.734851291528436
+              ],
+              [
+                -122.46135202263332,
+                37.73371060575216
+              ],
+              [
+                -122.46255827329321,
+                37.73265834981541
+              ],
+              [
+                -122.46388909351316,
+                37.73170465354449
+              ],
+              [
+                -122.46533166776152,
+                37.73085869758269
+              ],
+              [
+                -122.46687210619467,
+                37.73012862512835
+              ],
+              [
+                -122.46849557831109,
+                37.72952146365805
+              ],
+              [
+                -122.47018645559382,
+                37.72904305738339
+              ],
+              [
+                -122.47192846177575,
+                37.72869801108642
+              ],
+              [
+                -122.47370482928898,
+                37.72848964587033
+              ],
+              [
+                -122.47549846040397,
+                37.72841996724762
+              ],
+              [
+                -122.47729209151902,
+                37.72848964587033
+              ],
+              [
+                -122.47906845903225,
+                37.72869801108642
+              ],
+              [
+                -122.48081046521418,
+                37.72904305738339
+              ],
+              [
+                -122.4825013424969,
+                37.72952146365805
+              ],
+              [
+                -122.48412481461332,
+                37.73012862512835
+              ],
+              [
+                -122.48566525304648,
+                37.73085869758269
+              ],
+              [
+                -122.48710782729484,
+                37.73170465354449
+              ],
+              [
+                -122.48843864751473,
+                37.73265834981541
+              ],
+              [
+                -122.48964489817467,
+                37.73371060575216
+              ],
+              [
+                -122.4907149614371,
+                37.734851291528436
+              ],
+              [
+                -122.49163852908231,
+                37.73606942553816
+              ],
+              [
+                -122.49240670189414,
+                37.73735328000745
+              ],
+              [
+                -122.49301207554686,
+                37.73869049380415
+              ],
+              [
+                -122.49344881215836,
+                37.7400681913636
+              ],
+              [
+                -122.49371269681194,
+                37.741473106589865
+              ],
+              [
+                -122.49380117848983,
+                37.742891710542985
+              ],
+              [
+                -122.49371339501255,
+                37.744310341685285
+              ],
+              [
+                -122.49345018172824,
+                37.74571533743426
+              ],
+              [
+                -122.49301406385416,
+                37.7470931657555
+              ],
+              [
+                -122.49240923252933,
+                37.74843055552796
+              ],
+              [
+                -122.49164150479453,
+                37.74971462442432
+              ],
+              [
+                -122.49071826787144,
+                37.750933003072156
+              ],
+              [
+                -122.4896484082667,
+                37.75207395429624
+              ],
+              [
+                -122.48844222637354,
+                37.7531264862895
+              ],
+              [
+                -122.48711133738686,
+                37.75408045861695
+              ],
+              [
+                -122.48566855948098,
+                37.754926680026564
+              ],
+              [
+                -122.48412779032577,
+                37.755656997119026
+              ],
+              [
+                -122.48250387313237,
+                37.756264373016435
+              ],
+              [
+                -122.48081245352171,
+                37.75674295526689
+              ],
+              [
+                -122.47906982860235,
+                37.75708813232565
+              ],
+              [
+                -122.47729278971974,
+                37.75729657806446
+              ],
+              [
+                -122.47549846040397,
+                37.75736628387638
+              ]
+            ]
+          ]
+        },
+        "radius_mi": 1,
+        "area_sq_mi": 3.14,
+        "avg_hh_size": 2.73,
+        "chinese_pop": 17161,
+        "jobs_method": "acs_b08301_estimate",
+        "block_groups": 52,
+        "family_share": 0.216,
+        "renter_share": 0.275,
+        "median_income": 175315,
+        "age_25_44_share": 0.277,
+        "chinese_hh_share": 0.4,
+        "chinese_spend_usd": 28777098,
+        "cuisine_demand_usd": 12805809,
+        "restaurant_spend_usd": 108325769
+      },
+      {
+        "hh": 150229,
+        "id": "drive10",
+        "pop": 383941,
+        "jobs": 212789,
+        "method": "radius",
+        "minutes": 10,
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.47549846040397,
+                37.786312600505134
+              ],
+              [
+                -122.47011337532024,
+                37.78610340140291
+              ],
+              [
+                -122.46478024223143,
+                37.785477822331124
+              ],
+              [
+                -122.45955050931207,
+                37.784441898421505
+              ],
+              [
+                -122.45447462208301,
+                37.78300562317752
+              ],
+              [
+                -122.44960153449892,
+                37.78118285157656
+              ],
+              [
+                -122.44497823478571,
+                37.77899116575761
+              ],
+              [
+                -122.4406492906968,
+                37.776451704622296
+              ],
+              [
+                -122.43665641865556,
+                37.773588959031734
+              ],
+              [
+                -122.43303808099466,
+                37.77043053461889
+              ],
+              [
+                -122.42982911521068,
+                37.767006884551805
+              ],
+              [
+                -122.42706039881648,
+                37.76335101487484
+              ],
+              [
+                -122.42475855300415,
+                37.75949816531849
+              ],
+              [
+                -122.42294568793324,
+                37.75548546870293
+              ],
+              [
+                -122.42163919203034,
+                37.75135159226207
+              ],
+              [
+                -122.42085156724568,
+                37.747136364383536
+              ],
+              [
+                -122.42059031174489,
+                37.742880390392386
+              ],
+              [
+                -122.42085785104882,
+                37.738624661103735
+              ],
+              [
+                -122.42165151815402,
+                37.734410157928956
+              ],
+              [
+                -122.4229635826922,
+                37.730277458343224
+              ],
+              [
+                -122.42478132871395,
+                37.72626634550836
+              ],
+              [
+                -122.4270871802205,
+                37.7224154257946
+              ],
+              [
+                -122.42985887311568,
+                37.71876175785947
+              ],
+              [
+                -122.43306967182184,
+                37.715340496821874
+              ],
+              [
+                -122.43668862838763,
+                37.712184556917165
+              ],
+              [
+                -122.44068088153176,
+                37.70932429583515
+              ],
+              [
+                -122.44500799270509,
+                37.70678722373052
+              ],
+              [
+                -122.44962831592176,
+                37.70459773965518
+              ],
+              [
+                -122.4544973978131,
+                37.70277689789891
+              ],
+              [
+                -122.45956840408985,
+                37.70134220643773
+              ],
+              [
+                -122.46479256836949,
+                37.700307459384995
+              ],
+              [
+                -122.47011965913111,
+                37.69968260501816
+              ],
+              [
+                -122.47549846040397,
+                37.699473650618856
+              ],
+              [
+                -122.48087726167682,
+                37.69968260501816
+              ],
+              [
+                -122.4862043524385,
+                37.700307459384995
+              ],
+              [
+                -122.4914285167182,
+                37.70134220643773
+              ],
+              [
+                -122.4964995229949,
+                37.70277689789891
+              ],
+              [
+                -122.50136860488624,
+                37.70459773965518
+              ],
+              [
+                -122.50598892810291,
+                37.70678722373052
+              ],
+              [
+                -122.51031603927618,
+                37.70932429583515
+              ],
+              [
+                -122.51430829242037,
+                37.712184556917165
+              ],
+              [
+                -122.51792724898615,
+                37.715340496821874
+              ],
+              [
+                -122.52113804769232,
+                37.71876175785947
+              ],
+              [
+                -122.5239097405875,
+                37.7224154257946
+              ],
+              [
+                -122.52621559209399,
+                37.72626634550836
+              ],
+              [
+                -122.52803333811579,
+                37.730277458343224
+              ],
+              [
+                -122.52934540265397,
+                37.734410157928956
+              ],
+              [
+                -122.53013906975917,
+                37.738624661103735
+              ],
+              [
+                -122.5304066090631,
+                37.742880390392386
+              ],
+              [
+                -122.53014535356226,
+                37.747136364383536
+              ],
+              [
+                -122.52935772877765,
+                37.75135159226207
+              ],
+              [
+                -122.52805123287476,
+                37.75548546870293
+              ],
+              [
+                -122.52623836780378,
+                37.75949816531849
+              ],
+              [
+                -122.52393652199152,
+                37.76335101487484
+              ],
+              [
+                -122.52116780559732,
+                37.767006884551805
+              ],
+              [
+                -122.51795883981333,
+                37.77043053461889
+              ],
+              [
+                -122.51434050215244,
+                37.773588959031734
+              ],
+              [
+                -122.51034763011114,
+                37.776451704622296
+              ],
+              [
+                -122.50601868602229,
+                37.77899116575761
+              ],
+              [
+                -122.50139538630901,
+                37.78118285157656
+              ],
+              [
+                -122.49652229872498,
+                37.78300562317752
+              ],
+              [
+                -122.49144641149587,
+                37.784441898421505
+              ],
+              [
+                -122.48621667857657,
+                37.785477822331124
+              ],
+              [
+                -122.48088354548776,
+                37.78610340140291
+              ],
+              [
+                -122.47549846040397,
+                37.786312600505134
+              ]
+            ]
+          ]
+        },
+        "radius_mi": 3,
+        "area_sq_mi": 28.23,
+        "avg_hh_size": 2.56,
+        "chinese_pop": 107094,
+        "jobs_method": "acs_b08301_estimate",
+        "block_groups": 325,
+        "family_share": 0.206,
+        "renter_share": 0.482,
+        "median_income": 162729,
+        "age_25_44_share": 0.336,
+        "chinese_hh_share": 0.279,
+        "chinese_spend_usd": 199074532,
+        "cuisine_demand_usd": 88588167,
+        "restaurant_spend_usd": 1005441263
+      },
+      {
+        "hh": 321167,
+        "id": "drive15",
+        "pop": 752488,
+        "jobs": 425782,
+        "method": "radius",
+        "minutes": 15,
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.47549846040397,
+                37.815258917133896
+              ],
+              [
+                -122.46651981914022,
+                37.81491011568765
+              ],
+              [
+                -122.45762789936236,
+                37.81386708032969
+              ],
+              [
+                -122.44890857764278,
+                37.812139885177224
+              ],
+              [
+                -122.44044604924153,
+                37.80974521133948
+              ],
+              [
+                -122.43232200864105,
+                37.80670618444309
+              ],
+              [
+                -122.42461485524001,
+                37.80305214946267
+              ],
+              [
+                -122.41739893214748,
+                37.798818385121066
+              ],
+              [
+                -122.41074380564703,
+                37.79404576072554
+              ],
+              [
+                -122.40471359244538,
+                37.78878033887719
+              ],
+              [
+                -122.3993663412898,
+                37.78307292802312
+              ],
+              [
+                -122.39475347494295,
+                37.776978589308754
+              ],
+              [
+                -122.39091929784632,
+                37.77055610262807
+              ],
+              [
+                -122.38790057409955,
+                37.763867397155465
+              ],
+              [
+                -122.38572617963672,
+                37.75697695197402
+              ],
+              [
+                -122.38441683170652,
+                37.74995117268565
+              ],
+              [
+                -122.3839848979668,
+                37.74285775009927
+              ],
+              [
+                -122.38443428669893,
+                37.735765007240886
+              ],
+              [
+                -122.38576041883937,
+                37.7287412410151
+              ],
+              [
+                -122.38795028172541,
+                37.72185406487048
+              ],
+              [
+                -122.39098256366742,
+                37.71516975878248
+              ],
+              [
+                -122.39482786769821,
+                37.708752632769205
+              ],
+              [
+                -122.3994490021156,
+                37.70266440999856
+              ],
+              [
+                -122.40480134473887,
+                37.696963635332985
+              ],
+              [
+                -122.41083327714023,
+                37.69170511489344
+              ],
+              [
+                -122.417486684501,
+                37.68693939190994
+              ],
+              [
+                -122.42469751617682,
+                37.682712263766
+              ],
+              [
+                -122.43239640154127,
+                37.67906434474302
+              ],
+              [
+                -122.44050931521951,
+                37.67603067853022
+              ],
+              [
+                -122.44895828541354,
+                37.67364040409328
+              ],
+              [
+                -122.45766213867597,
+                37.67191647799135
+              ],
+              [
+                -122.46653727419266,
+                37.670875455705136
+              ],
+              [
+                -122.47549846040397,
+                37.67052733399011
+              ],
+              [
+                -122.48445964661533,
+                37.670875455705136
+              ],
+              [
+                -122.49333478213202,
+                37.67191647799135
+              ],
+              [
+                -122.5020386353944,
+                37.67364040409328
+              ],
+              [
+                -122.51048760558848,
+                37.67603067853022
+              ],
+              [
+                -122.51860051926667,
+                37.67906434474302
+              ],
+              [
+                -122.52629940463117,
+                37.682712263766
+              ],
+              [
+                -122.533510236307,
+                37.68693939190994
+              ],
+              [
+                -122.54016364366777,
+                37.69170511489344
+              ],
+              [
+                -122.54619557606912,
+                37.696963635332985
+              ],
+              [
+                -122.55154791869239,
+                37.70266440999856
+              ],
+              [
+                -122.55616905310978,
+                37.708752632769205
+              ],
+              [
+                -122.56001435714057,
+                37.71516975878248
+              ],
+              [
+                -122.56304663908259,
+                37.72185406487048
+              ],
+              [
+                -122.56523650196863,
+                37.7287412410151
+              ],
+              [
+                -122.56656263410906,
+                37.735765007240886
+              ],
+              [
+                -122.5670120228412,
+                37.74285775009927
+              ],
+              [
+                -122.56658008910148,
+                37.74995117268565
+              ],
+              [
+                -122.56527074117128,
+                37.75697695197402
+              ],
+              [
+                -122.56309634670845,
+                37.763867397155465
+              ],
+              [
+                -122.56007762296167,
+                37.77055610262807
+              ],
+              [
+                -122.556243445865,
+                37.776978589308754
+              ],
+              [
+                -122.55163057951819,
+                37.78307292802312
+              ],
+              [
+                -122.54628332836262,
+                37.78878033887719
+              ],
+              [
+                -122.54025311516097,
+                37.79404576072554
+              ],
+              [
+                -122.53359798866052,
+                37.798818385121066
+              ],
+              [
+                -122.52638206556799,
+                37.80305214946267
+              ],
+              [
+                -122.51867491216694,
+                37.80670618444309
+              ],
+              [
+                -122.51055087156647,
+                37.80974521133948
+              ],
+              [
+                -122.50208834316516,
+                37.812139885177224
+              ],
+              [
+                -122.49336902144557,
+                37.81386708032969
+              ],
+              [
+                -122.48447710166772,
+                37.81491011568765
+              ],
+              [
+                -122.47549846040397,
+                37.815258917133896
+              ]
+            ]
+          ]
+        },
+        "radius_mi": 5,
+        "area_sq_mi": 78.41,
+        "avg_hh_size": 2.34,
+        "chinese_pop": 172797,
+        "jobs_method": "acs_b08301_estimate",
+        "block_groups": 627,
+        "family_share": 0.169,
+        "renter_share": 0.599,
+        "median_income": 154047,
+        "age_25_44_share": 0.372,
+        "chinese_hh_share": 0.23,
+        "chinese_spend_usd": 350768068,
+        "cuisine_demand_usd": 156091790,
+        "restaurant_spend_usd": 2003757859
+      }
+    ],
+    "primary_ring": "drive10",
+    "county_benchmark": {
+      "median_income": 141446,
+      "chinese_hh_share": 0.1757997707985349
+    },
+    "isochrone_method": "radius"
+  },
+  "competitors": {
+    "l1": [
+      {
+        "id": "yelp:C3OAQ790Bquh2dFffZcWYA",
+        "lat": 37.736985,
+        "lng": -122.469769,
+        "name": "Tsing's Chinese Restaurant",
+        "layer": "L1",
+        "rating": 2.9,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.056,
+        "distance_mi": 0.51,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 197,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      }
+    ],
+    "l2": [
+      {
+        "id": "yelp:15WWZVhyETkK-eVRuto1nQ",
+        "lat": 37.7429,
+        "lng": -122.47586,
+        "name": "Guilin Rice Noodles House",
+        "layer": "L2",
+        "rating": 4.1,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.04,
+        "distance_mi": 0.02,
+        "price_level": 2,
+        "sub_cuisine": "noodles",
+        "rating_count": 228,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:XhbkZ-5nUJ3bRy7uKPx7iQ",
+        "lat": 37.74331,
+        "lng": -122.47544,
+        "name": "Mr Szechuan",
+        "layer": "L2",
+        "rating": 4.3,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.052,
+        "distance_mi": 0.03,
+        "price_level": 2,
+        "sub_cuisine": "sichuan",
+        "rating_count": 898,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:DQy0uYB0kym-s3oZZRxs5Q",
+        "lat": 37.74287,
+        "lng": -122.4764,
+        "name": "House Of Pancakes",
+        "layer": "L2",
+        "rating": 4.3,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.055,
+        "distance_mi": 0.05,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 1345,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:ohX4gdSuq56KeQZVGq6JYA",
+        "lat": 37.742844,
+        "lng": -122.47641,
+        "name": "White Horse",
+        "layer": "L2",
+        "rating": 0,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0,
+        "distance_mi": 0.05,
+        "price_level": null,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 0,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:k7otKOlL-1gmrmbMzl4M7w",
+        "lat": 37.74285871579847,
+        "lng": -122.47738477136205,
+        "name": "Old Pier Hong Kong BBQ",
+        "layer": "L2",
+        "rating": 3.7,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.032,
+        "distance_mi": 0.1,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 139,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:1Bk_0NSVkKxR6MuEi4rzbQ",
+        "lat": 37.7431,
+        "lng": -122.4775277,
+        "name": "Happy Family Gourmet",
+        "layer": "L2",
+        "rating": 4,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.04,
+        "distance_mi": 0.11,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 296,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:t03A380I0DTLKA9kbRG6wQ",
+        "lat": 37.742767619008426,
+        "lng": -122.47763954456839,
+        "name": "Noodle Panda",
+        "layer": "L2",
+        "rating": 4.2,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.04,
+        "distance_mi": 0.12,
+        "price_level": null,
+        "sub_cuisine": "noodles",
+        "rating_count": 227,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:xIrCKSeHRJvNdxKkkluc3A",
+        "lat": 37.7427859,
+        "lng": -122.4781509,
+        "name": "Dumpling Specialist",
+        "layer": "L2",
+        "rating": 4.3,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.043,
+        "distance_mi": 0.15,
+        "price_level": 2,
+        "sub_cuisine": "dongbei",
+        "rating_count": 347,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:1xvpFG2vz5zKpbCS6lwFlQ",
+        "lat": 37.7388954162598,
+        "lng": -122.479881286621,
+        "name": "Riverside Seafood Restaurant",
+        "layer": "L2",
+        "rating": 3.7,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.037,
+        "distance_mi": 0.37,
+        "price_level": 2,
+        "sub_cuisine": "cantonese",
+        "rating_count": 433,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:nAA5uwVkdcFowcf1WVo0JA",
+        "lat": 37.742928,
+        "lng": -122.483741,
+        "name": "Hotpot Bay",
+        "layer": "L2",
+        "rating": 4.9,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.041,
+        "distance_mi": 0.45,
+        "price_level": 3,
+        "sub_cuisine": "hot_pot",
+        "rating_count": 162,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:Zf-Z3Kt7iEh8DnSagfF_fQ",
+        "lat": 37.738519,
+        "lng": -122.468835,
+        "name": "Snow Bliss Cafe",
+        "layer": "L2",
+        "rating": 4.2,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.045,
+        "distance_mi": 0.47,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 304,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:PJ554bOuyR_TXZV1Iu3-fg",
+        "lat": 37.740582627223404,
+        "lng": -122.4654549,
+        "name": "Lazy Susan",
+        "layer": "L2",
+        "rating": 3.5,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.037,
+        "distance_mi": 0.57,
+        "price_level": null,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 206,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:BI40rGhpngLNPacrjWpseQ",
+        "lat": 37.7423867770584,
+        "lng": -122.4870484,
+        "name": "Dumpling Kitchen",
+        "layer": "L2",
+        "rating": 4.1,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.051,
+        "distance_mi": 0.63,
+        "price_level": 2,
+        "sub_cuisine": "dongbei",
+        "rating_count": 2337,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:qgYKg19InZ_2FK6II9-OKw",
+        "lat": 37.742673,
+        "lng": -122.48823,
+        "name": "Kingdom of Dumpling - Homemade",
+        "layer": "L2",
+        "rating": 4.4,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.039,
+        "distance_mi": 0.7,
+        "price_level": 1,
+        "sub_cuisine": "dongbei",
+        "rating_count": 254,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:iguOSVitkzZ8EIMQcOn8VQ",
+        "lat": 37.74221,
+        "lng": -122.48906,
+        "name": "Ming's Diner",
+        "layer": "L2",
+        "rating": 3.5,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.03,
+        "distance_mi": 0.74,
+        "price_level": 1,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 220,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:nzF_Grlb4jlWkkpjNHp_dg",
+        "lat": 37.7319909817767,
+        "lng": -122.4732161,
+        "name": "Go Chicken",
+        "layer": "L2",
+        "rating": 4.4,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.031,
+        "distance_mi": 0.76,
+        "price_level": null,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 71,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:QL_k7HiTGqvtjrT1SFImqg",
+        "lat": 37.75395,
+        "lng": -122.478,
+        "name": "Noodle Stop",
+        "layer": "L2",
+        "rating": 4,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.044,
+        "distance_mi": 0.78,
+        "price_level": 2,
+        "sub_cuisine": "noodles",
+        "rating_count": 233,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:_3MJz0zgTg35NZGlifqQzQ",
+        "lat": 37.7540083,
+        "lng": -122.4782758,
+        "name": "Peking Restaurant",
+        "layer": "L2",
+        "rating": 3.6,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.039,
+        "distance_mi": 0.78,
+        "price_level": 1,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 196,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:IY9hjb9SKfB8ecz5_rRokw",
+        "lat": 37.75446,
+        "lng": -122.47712,
+        "name": "SoHoMei",
+        "layer": "L2",
+        "rating": 4.1,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.038,
+        "distance_mi": 0.8,
+        "price_level": null,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 83,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:DSHzsZwazLD6g4Ot17A3iQ",
+        "lat": 37.742223,
+        "lng": -122.490335,
+        "name": "Dim Sum Club",
+        "layer": "L2",
+        "rating": 3.9,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.036,
+        "distance_mi": 0.81,
+        "price_level": 2,
+        "sub_cuisine": "dim_sum",
+        "rating_count": 365,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:1a1nBphXUPsjzGnUL0wFsg",
+        "lat": 37.754224,
+        "lng": -122.480432,
+        "name": "Dumpling Bites",
+        "layer": "L2",
+        "rating": 4.3,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.047,
+        "distance_mi": 0.83,
+        "price_level": 2,
+        "sub_cuisine": "dongbei",
+        "rating_count": 244,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:_az0NrGR-v9P-xtKoE45CA",
+        "lat": 37.75432,
+        "lng": -122.48032,
+        "name": "New Jumbo Seafood Restaurant",
+        "layer": "L2",
+        "rating": 2.9,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.034,
+        "distance_mi": 0.83,
+        "price_level": 2,
+        "sub_cuisine": "cantonese",
+        "rating_count": 351,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      },
+      {
+        "id": "yelp:6mimgHs5Zp92w10yy5TjzA",
+        "lat": 37.72895084047332,
+        "lng": -122.47682908998571,
+        "name": "Tang Bar",
+        "layer": "L2",
+        "rating": 3.9,
+        "source": "yelp",
+        "walk_m": null,
+        "name_zh": null,
+        "is_chain": false,
+        "walk_min": null,
+        "drive_min": null,
+        "huff_share": 0.039,
+        "distance_mi": 0.97,
+        "price_level": 2,
+        "sub_cuisine": "other_chinese",
+        "rating_count": 671,
+        "traffic_tier": null,
+        "hours_per_week": null,
+        "offers_delivery": null,
+        "operating_status": "open",
+        "monthly_review_growth": null
+      }
+    ],
+    "l4": [],
+    "hhi": 1,
+    "void": {
+      "reason": "未满足品类缺口三条件（只可写「该品类供给较少」）：华裔人口达标、密度对标缺失、L2 23 家",
+      "is_void": false,
+      "conditions": {
+        "l2_ok": true,
+        "density_ok": false,
+        "chinese_pop_ok": true
+      },
+      "density_vs_hub_median": null
+    },
+    "counts": {
+      "l3": 1,
+      "total": 24,
+      "direct": 1,
+      "anchors": 0,
+      "by_source": {
+        "yelp": 24,
+        "google": 0,
+        "foursquare": 0
+      },
+      "same_category": 23
+    },
+    "l2_count": 23,
+    "l3_count": 1,
+    "guard_notes": [
+      "竞品源不可用：D5 iq_poi 未加载：运行 scripts/load_overture.py --metro sf-bay；D6 Google Places 调用失败（PERMISSION_DENIED: The caller does not have permission）：评分类指标标「未获取」"
+    ],
+    "also_selling": [],
+    "category_gap": "false",
+    "closure_rate": 0,
+    "guard_passed": false,
+    "price_ladder": [
+      {
+        "count": 3,
+        "level": 1
+      },
+      {
+        "count": 15,
+        "level": 2
+      },
+      {
+        "count": 1,
+        "level": 3
+      },
+      {
+        "count": 0,
+        "level": 4
+      }
+    ],
+    "avg_rating_l1": 2.9,
+    "brand_anchors": [],
+    "cluster_score": 70,
+    "pool_radius_mi": 5,
+    "pool_truncated": false,
+    "l1_layers_tried": [],
+    "candidates_total": 31,
+    "competition_score": 80,
+    "coverage_discount": null,
+    "l1_search_radius_m": null,
+    "walk10_l1_l2_count": 11,
+    "weighted_rating_l1": 2.9,
+    "coverage_adjustment": null,
+    "benchmark_revenue_band": {
+      "p25": null,
+      "p75": null,
+      "median": null,
+      "method": "insufficient_history"
+    },
+    "density_per_10k_chinese": 0.09,
+    "l1_nearest_outside_pool": null,
+    "metro_sub_cuisine_total": null,
+    "density_per_10k_residents": 0.63,
+    "also_selling_unknown_count": 23
+  },
+  "input_sanity": [],
+  "value_modules": {
+    "robustness": {
+      "cap": "INSUFFICIENT_DATA",
+      "total": 75.6,
+      "stress": [
+        {
+          "id": "base",
+          "shock": 0,
+          "monthly_profit": 128703,
+          "monthly_revenue": 338640,
+          "covers_breakeven": true,
+          "breakeven_monthly": 110848
+        },
+        {
+          "id": "revenue_minus_10",
+          "shock": 0.1,
+          "monthly_profit": 109569,
+          "monthly_revenue": 304776,
+          "covers_breakeven": true,
+          "breakeven_monthly": 110848
+        },
+        {
+          "id": "revenue_minus_20",
+          "shock": 0.2,
+          "monthly_profit": 90436,
+          "monthly_revenue": 270912,
+          "covers_breakeven": true,
+          "breakeven_monthly": 110848
+        },
+        {
+          "id": "revenue_minus_30",
+          "shock": 0.3,
+          "monthly_profit": 71303,
+          "monthly_revenue": 237048,
+          "covers_breakeven": true,
+          "breakeven_monthly": 110848
+        },
+        {
+          "id": "cogs_up",
+          "shock": 0.03,
+          "monthly_profit": 118543,
+          "monthly_revenue": 338640,
+          "covers_breakeven": true,
+          "breakeven_monthly": 117064
+        },
+        {
+          "id": "labor_up",
+          "shock": 0.1,
+          "monthly_profit": 123313,
+          "monthly_revenue": 338640,
+          "covers_breakeven": true,
+          "breakeven_monthly": 120386
+        }
+      ],
+      "drivers": [
+        {
+          "id": "captured_demand",
+          "up": null,
+          "down": null,
+          "grade": "ESTIMATED",
+          "current": 835235
+        },
+        {
+          "id": "rent",
+          "up": null,
+          "down": null,
+          "grade": "UNKNOWN",
+          "current": null
+        },
+        {
+          "id": "non_rent_fixed",
+          "up": null,
+          "down": null,
+          "grade": "ESTIMATED",
+          "current": 62629
+        }
+      ],
+      "schemes": [
+        {
+          "id": "default",
+          "total": 75.6,
+          "verdict": "INSUFFICIENT_DATA",
+          "weights": {
+            "audience_fit": 15,
+            "access_traffic": 15,
+            "demand_coverage": 25,
+            "occasion_delivery": 10,
+            "financial_viability": 15,
+            "competitive_position": 20
+          }
+        },
+        {
+          "id": "demand_led",
+          "total": 77,
+          "verdict": "INSUFFICIENT_DATA",
+          "weights": {
+            "audience_fit": 10,
+            "access_traffic": 10,
+            "demand_coverage": 35,
+            "occasion_delivery": 10,
+            "financial_viability": 20,
+            "competitive_position": 15
+          }
+        },
+        {
+          "id": "finance_led",
+          "total": 72.5,
+          "verdict": "INSUFFICIENT_DATA",
+          "weights": {
+            "audience_fit": 10,
+            "access_traffic": 10,
+            "demand_coverage": 25,
+            "occasion_delivery": 10,
+            "financial_viability": 30,
+            "competitive_position": 15
+          }
+        },
+        {
+          "id": "competition_led",
+          "total": 76.3,
+          "verdict": "INSUFFICIENT_DATA",
+          "weights": {
+            "audience_fit": 10,
+            "access_traffic": 15,
+            "demand_coverage": 20,
+            "occasion_delivery": 10,
+            "financial_viability": 10,
+            "competitive_position": 35
+          }
+        },
+        {
+          "id": "equal",
+          "total": 73.9,
+          "verdict": "INSUFFICIENT_DATA",
+          "weights": {
+            "audience_fit": 17,
+            "access_traffic": 17,
+            "demand_coverage": 17,
+            "occasion_delivery": 16,
+            "financial_viability": 16,
+            "competitive_position": 17
+          }
+        }
+      ],
+      "verdict": "INSUFFICIENT_DATA",
+      "evidence": [
+        {
+          "id": "population",
+          "grade": "VERIFIED"
+        },
+        {
+          "id": "competitors",
+          "grade": "REPORTED"
+        },
+        {
+          "id": "rent",
+          "grade": "UNKNOWN"
+        },
+        {
+          "id": "captured_demand",
+          "grade": "ESTIMATED"
+        },
+        {
+          "id": "breakeven",
+          "grade": "ESTIMATED"
+        },
+        {
+          "id": "verdict",
+          "grade": "INFERRED"
+        }
+      ],
+      "total_max": 77,
+      "total_min": 72.5,
+      "reserve_usd": 375774,
+      "completeness": 55,
+      "scheme_count": 5,
+      "stable_count": 5,
+      "min_orders_day": 179,
+      "reserve_months": 6,
+      "verdict_stable": true,
+      "base_orders_day": 544
+    },
+    "rent_ceiling": {
+      "safe": 21275,
+      "basis": "pessimistic",
+      "asking": null,
+      "stress": 15956,
+      "critical": 57573,
+      "base_safe": 33864,
+      "demand_lo": 212747,
+      "gap_lease": null,
+      "affordable": true,
+      "equivalents": [],
+      "gap_monthly": null,
+      "stress_drop": 0.25,
+      "lease_months": 36,
+      "target_ratio": 0.1,
+      "base_critical": 128703,
+      "non_rent_fixed": 62629,
+      "contribution_margin": 0.565
+    }
+  },
+  "narrative": {}
+}

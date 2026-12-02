@@ -83,6 +83,8 @@ export const defaultsSchema = z.object({
     safety_multiplier: z.number(),
     occupancy_cost_bands: z.array(band),
     days_open_per_month: z.number(),
+    capacity_cap_multiple: z.number(),
+    operating_margin_review_max: z.number(),
     cc_fees_pct: z.number(),
     delivery_blended_pct: z.number(),
   }),

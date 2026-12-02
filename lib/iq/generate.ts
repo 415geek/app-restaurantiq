@@ -168,6 +168,7 @@ export async function generateReport360ForRow(reportId: string, opts: Report360O
       listing_urls?: unknown;
       known_competitors?: unknown;
       rent_confirmation?: unknown;
+      concept_id?: unknown;
     };
   };
   const u = md.user_inputs ?? {};
@@ -190,6 +191,9 @@ export async function generateReport360ForRow(reportId: string, opts: Report360O
         listing_urls: u.listing_urls ?? [],
         known_competitors: u.known_competitors ?? [],
         rent_confirmation: u.rent_confirmation ?? null,
+        // The concept the customer confirmed in the picker; without it a regeneration
+        // re-classified "all you can eat 煲仔饭" as other_chinese and lost the cuisine.
+        concept_id: typeof u.concept_id === 'string' ? u.concept_id : null,
       },
     },
     opts,

@@ -140,6 +140,8 @@ export interface CompetitorEngineResult {
   counts: CompetitorCounts;
   /** Set by the pipeline: candidate pool radius and the nearest same-cuisine restaurant beyond it. */
   pool_radius_mi?: number;
+  /** 审计 §2.4: false when no POI source returned — anchor count unknown, not zero. */
+  anchors_known?: boolean;
   l1_nearest_outside_pool?: { name: string; distance_mi: number } | null;
   /** §4.2: Layer-1 keyword radii searched (from D6); a void needs both 800 and 1600 m. */
   l1_search_radius_m: number | null;

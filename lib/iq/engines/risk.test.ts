@@ -125,11 +125,12 @@ test('an amount is only claimed when its inputs exist', () => {
   }
 });
 
-test('no rent given: the row is priced at the affordable-rent ceiling, and never at the old rent', () => {
+test('no rent given: the rent ceiling is a negotiation target, never a priced loss, and the old rent never leaks (审计 §7 p14)', () => {
   const m = noRent(load());
   const r = computeRisks({ ...m, dev_projects: 0 }).find((x) => x.risk_zh.startsWith('未提供月租'))!;
-  assert.equal(r.impact_usd, Math.round(m.finance.max_rent_for_10pct_usd!));
-  assert.ok(!r.impact_formula_en!.includes('17,000'), 'the customer’s old rent must not leak into the formula');
+  assert.equal(r.impact_usd, null);
+  assert.ok(r.unquantified_en && r.unquantified_en.includes('negotiation target'));
+  assert.ok(!JSON.stringify(r).includes('17,000'), 'the customer’s old rent must not leak into the row');
 });
 
 /* ---------------- fixture variants ---------------- */

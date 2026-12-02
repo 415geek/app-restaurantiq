@@ -6,7 +6,7 @@
 import { cuisineById, getDefaults, type DaypartId, type Dayparts, type RangeClass } from '../params';
 import { verdictFromScore } from '../conclusion/conclusion';
 import type { ReportModel } from '../model/schema';
-import { rentForOccupancyTarget } from './finance';
+import { OCCUPANCY_TARGET } from './finance';
 
 export type ScoreDimensionId = ReportModel['score']['dimensions'][number]['id'];
 
@@ -29,6 +29,8 @@ export interface ScoreInput {
     avg_rating_l1: number | null;
     closure_rate: number | null;
     l1_delivery_share: number | null;
+    /** false when the competitor sources failed the guard: the dimension is N/A, never scored on an empty pool. */
+    pool_ok?: boolean;
   };
   access: {
     walkable_rail: boolean | null;
@@ -43,6 +45,9 @@ export interface ScoreInput {
     breakeven_monthly: number | null;
     safety_monthly: number | null;
     base_revenue: number | null;
+    /** 审计 §3.1: the registry rent ceiling (finance.max_rent_for_10pct_usd); conditions quote it, never recompute it. */
+    max_rent_for_10pct_usd?: number | null;
+    rent_target_ratio?: number | null;
   };
   demand: {
     captured_monthly_usd: number | null;
@@ -100,16 +105,22 @@ function avg(xs: Array<number | null>): number | null {
 
 const PRICE_TIER_INCOME: Record<string, number> = { $: 60_000, $$: 90_000, $$$: 120_000, $$$$: 160_000 };
 
-/** One dimension row with the weight from params and the rounded weighted score. */
-export function dimensionRow(id: ScoreDimensionId, score: number, drivers: string[]): ReportModel['score']['dimensions'][number] {
+/**
+ * One dimension row with the weight from params and the rounded weighted score.
+ * 审计 §10: `score: null` means the inputs were missing — the row is N/A
+ * (`scored: false`, weighted 0) and carries no weight in the total. It is never
+ * a neutral 50 that silently pulls a verdict toward the middle.
+ */
+export function dimensionRow(id: ScoreDimensionId, score: number | null, drivers: string[]): ReportModel['score']['dimensions'][number] {
   const weight = getDefaults().score.weights[id];
+  if (score == null) return { id, label_zh: LABELS[id].zh, label_en: LABELS[id].en, score: 0, weight, weighted: 0, drivers, scored: false };
   const s = Math.round(clamp(score) * 10) / 10;
-  return { id, label_zh: LABELS[id].zh, label_en: LABELS[id].en, score: s, weight, weighted: Math.round(((s * weight) / 100) * 100) / 100, drivers };
+  return { id, label_zh: LABELS[id].zh, label_en: LABELS[id].en, score: s, weight, weighted: Math.round(((s * weight) / 100) * 100) / 100, drivers, scored: true };
 }
 
-/** 1 需求覆盖 — banded on coverage_ratio; neutral 50 when it cannot be computed. */
-export function scoreDemandCoverage(coverage_ratio: number | null): { score: number; drivers: string[] } {
-  if (coverage_ratio == null) return { score: 50, drivers: ['coverage_ratio 未知（需求或保本线缺失）→ 中性 50'] };
+/** 1 需求覆盖 — banded on coverage_ratio; N/A when it cannot be computed. */
+export function scoreDemandCoverage(coverage_ratio: number | null): { score: number | null; drivers: string[] } {
+  if (coverage_ratio == null) return { score: null, drivers: ['coverage_ratio 未知（需求或保本线缺失）→ 未评估'] };
   return { score: bandScore(getDefaults().score.coverage_bands as Array<[number, number, number]>, coverage_ratio), drivers: [`coverage_ratio=${coverage_ratio.toFixed(2)}`] };
 }
 
@@ -118,8 +129,8 @@ export function scoreDemandCoverage(coverage_ratio: number | null): { score: num
  * rent provided there is nothing to band and the ex-rent break-even must not
  * earn or lose points, so the dimension is a flat neutral 50 that says why.
  */
-export function scoreFinancialViability(f: ScoreInput['finance'], captured_monthly_usd: number | null): { score: number; drivers: string[] } {
-  if (f.rent == null) return { score: 50, drivers: ['租金未提供，财务维度按中性 50 分'] };
+export function scoreFinancialViability(f: ScoreInput['finance'], captured_monthly_usd: number | null): { score: number | null; drivers: string[] } {
+  if (f.rent == null) return { score: null, drivers: ['租金未提供 → 财务维度未评估'] };
   let occ = f.occupancy_cost_ratio;
   let occNote = '占用成本比 = 租金 ÷ 捕获营收';
   if (occ == null && f.base_revenue) {
@@ -143,7 +154,7 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
   const d = getDefaults().score;
   const cu = cuisineById(input.cuisine);
   const dims: ReportModel['score']['dimensions'] = [];
-  const push = (id: ScoreDimensionId, score: number, drivers: string[]) => dims.push(dimensionRow(id, score, drivers));
+  const push = (id: ScoreDimensionId, score: number | null, drivers: string[]) => dims.push(dimensionRow(id, score, drivers));
 
   // 1 需求覆盖
   const cov = scoreDemandCoverage(input.coverage_ratio);
@@ -168,7 +179,7 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
       : input.primary_ring.family_share == null
         ? null
         : lin(input.primary_ring.family_share, 0.1, 0.35);
-  push('audience_fit', avg([sShare, sIncome, sStructure]) ?? 50, [
+  push('audience_fit', avg([sShare, sIncome, sStructure]), [
     general
       ? `大众客群业态：主商圈户密度 ${primaryDensity == null ? '未获取' : Math.round(primaryDensity) + ' 户/平方英里'}（不按中文家庭占比评分）`
       : `中文家庭占比 ${share == null ? '未获取' : (share * 100).toFixed(1) + '%'} vs 阈值 ${(thr * 100).toFixed(0)}%（${input.range_class}）`,
@@ -176,7 +187,11 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
     input.range_class === 'everyday' ? `walk10 岗位 ${input.jobs_walk10 ?? '未获取'}` : `有孩家庭占比 ${input.primary_ring.family_share == null ? '未获取' : (input.primary_ring.family_share * 100).toFixed(0) + '%'}`,
   ]);
 
-  // 3 竞争态势
+  // 3 竞争态势 — N/A when the competitor sources failed the guard (审计 §10: a
+  // competitive score of 80 on zero competitor data quality is not a score).
+  if (input.competitors.pool_ok === false) {
+    push('competitive_position', null, ['竞品数据源不可用 → 竞争维度未评估']);
+  } else {
   let comp = input.competitors.cluster_score;
   const drivers3 = [general ? `集聚分 ${comp}（walk10 内同类目门店 ${input.competitors.walk10_l1_l2_count} 家）` : `集聚分 ${comp}（walk10 内 L1+L2 ${input.competitors.walk10_l1_l2_count} 家）`];
   const r = input.competitors.avg_rating_l1;
@@ -192,6 +207,7 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
     drivers3.push(`关店率 ${(input.competitors.closure_rate * 100).toFixed(0)}% > ${d.closure_penalty.threshold * 100}% → −${d.closure_penalty.penalty}`);
   }
   push('competitive_position', comp, drivers3);
+  }
 
   // 4 可达与流量
   const a = input.access;
@@ -200,9 +216,9 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
   const sAadt = a.max_aadt == null ? null : lin(a.max_aadt, 5_000, 30_000);
   const sPark = a.parking.source === 'user_input' ? (a.parking.spaces ?? 0) >= 20 ? 100 : lin(a.parking.spaces ?? 0, 0, 20) : a.parking.source === 'overture_estimate' ? 60 : 40;
   const sTransit = a.transit_commute_share == null ? null : lin(a.transit_commute_share, 0, 0.3);
-  push('access_traffic', avg([sJobs, sRail, sAadt, sPark, sTransit]) ?? 50, [
+  push('access_traffic', avg([sJobs, sRail, sAadt, sPark, sTransit]), [
     `walk10 岗位 ${input.jobs_walk10 ?? '未获取'}`,
-    `轨道站步行可达 ${a.walkable_rail == null ? '未获取' : a.walkable_rail ? '是' : '否'}`,
+    `重轨（BART / Caltrain）步行可达 ${a.walkable_rail == null ? '未获取' : a.walkable_rail ? '是' : '否'}；轻轨与公交未检查`,
     `AADT ${a.max_aadt ?? '未获取'}`,
     `停车 ${a.parking.spaces ?? '—'}（${a.parking.source}）`,
   ]);
@@ -226,7 +242,7 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
       : profile.lunch * (jobsSupport ?? residentSupport ?? 50) + (1 - profile.lunch) * (residentSupport ?? jobsSupport ?? 50);
   const sDelivery = input.competitors.l1_delivery_share == null ? 60 : lin(input.competitors.l1_delivery_share, 0, 0.8);
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  push('occasion_delivery', avg([sDaypart, sDensity, sDelivery]) ?? 50, [
+  push('occasion_delivery', avg([sDaypart, sDensity, sDelivery]), [
     `业态时段分布 早市 ${pct(profile.breakfast)} / 午市 ${pct(profile.lunch)} / 午后 ${pct(profile.afternoon)} / 晚市 ${pct(profile.dinner)}：午市看 walk10 岗位 ${input.jobs_walk10 ?? '未获取'}，其余时段看居民与过路客`,
     `drive5 户密度 ${hhDensity == null ? '未获取' : Math.round(hhDensity) + ' 户/平方英里'}`,
     `L1 提供外卖比例 ${input.competitors.l1_delivery_share == null ? '未获取（中性）' : (input.competitors.l1_delivery_share * 100).toFixed(0) + '%'}`,
@@ -244,15 +260,16 @@ export function verdictFor(total: number, rentMissing = false): ReportModel['sco
   return verdictFromScore(total, { rentMissing });
 }
 
-/** The condition every no-rent report carries first: add the rent, regenerate, and here is the ceiling. */
-export function rentNotProvidedCondition(captured_monthly_usd: number | null): ReportModel['score']['conditions'][number] {
-  const cap = rentForOccupancyTarget(captured_monthly_usd);
+/** The condition every no-rent report carries first: add the rent, regenerate, and here is the (registry) ceiling. */
+export function rentNotProvidedCondition(ceiling: number | null, targetRatio = OCCUPANCY_TARGET): ReportModel['score']['conditions'][number] {
+  const cap = ceiling;
   const usd = cap == null ? null : `$${cap.toLocaleString()}`;
+  const pct = `${Math.round(targetRatio * 100)}%`;
   return {
     dimension: 'financial_viability',
     value: cap,
-    text_zh: `补充实际月租后重新生成：本报告未假设任何租金，保本线不含租金${usd ? `；按 10% 占用成本，月租上限约 ${usd}` : ''}`,
-    text_en: `Add the actual monthly rent and regenerate: this report assumes no rent, the break-even excludes rent${usd ? `; at 10% occupancy cost the rent ceiling is about ${usd}` : ''}`,
+    text_zh: `补充实际月租后重新生成：本报告未假设任何租金，保本线不含租金${usd ? `；按保守情景与 ${pct} 占用成本，月租上限约 ${usd}` : ''}`,
+    text_en: `Add the actual monthly rent and regenerate: this report assumes no rent, the break-even excludes rent${usd ? `; on the conservative scenario at ${pct} occupancy cost the rent ceiling is about ${usd}` : ''}`,
   };
 }
 
@@ -308,10 +325,22 @@ export function daypartCondition(input: ScoreInput): ReportModel['score']['condi
   };
 }
 
+/** Σ weight of the scored dimensions (0–100). */
+export function scoredWeight(dims: ReportModel['score']['dimensions']): number {
+  return dims.filter((d) => d.scored !== false).reduce((s, d) => s + d.weight, 0);
+}
+
+/**
+ * 审计 §10: the total is renormalised over the dimensions that could be scored;
+ * N/A dimensions neither add nor dilute. The scored weight is published next to
+ * the total, and the verdict gate refuses to issue a verdict below 60 of it.
+ */
 export function totalScore(dims: ReportModel['score']['dimensions']): number {
   const weightSum = dims.reduce((s, d) => s + d.weight, 0);
   if (Math.round(weightSum) !== 100) throw new Error(`score weights must sum to 100, got ${weightSum}`);
-  return Math.round(dims.reduce((s, d) => s + (d.score * d.weight) / 100, 0) * 10) / 10;
+  const sw = scoredWeight(dims);
+  if (sw <= 0) return 0;
+  return Math.round((dims.filter((d) => d.scored !== false).reduce((s, d) => s + d.score * d.weight, 0) / sw) * 10) / 10;
 }
 
 /**
@@ -323,16 +352,21 @@ export function totalScore(dims: ReportModel['score']['dimensions']): number {
 export function buildConditions(dims: ReportModel['score']['dimensions'], input: ScoreInput): ReportModel['score']['conditions'] {
   const general = cuisineById(input.cuisine).audience === 'general';
   const rentMissing = input.finance.rent == null;
-  const pool = rentMissing ? dims.filter((d) => d.id !== 'financial_viability') : dims;
+  // N/A dimensions are not "weak" — they are unknown; conditions come from scored dimensions only.
+  const pool = (rentMissing ? dims.filter((d) => d.id !== 'financial_viability') : dims).filter((d) => d.scored !== false);
   const weakest = [...pool].sort((a, b) => a.score - b.score).slice(0, rentMissing ? 1 : 2);
   const out: ReportModel['score']['conditions'] = [];
   const cap = input.demand.captured_monthly_usd;
-  if (rentMissing) out.push(rentNotProvidedCondition(cap));
+  // 审计 §3.1: the ceiling quoted here is the registry number, never a second formula.
+  const ceiling = input.finance.max_rent_for_10pct_usd ?? null;
+  const targetRatio = input.finance.rent_target_ratio ?? OCCUPANCY_TARGET;
+  const pctLabel = `${Math.round(targetRatio * 100)}%`;
+  if (rentMissing) out.push(rentNotProvidedCondition(ceiling, targetRatio));
   for (const w of weakest) {
     switch (w.id) {
       case 'financial_viability': {
-        const target = cap != null ? Math.round(cap * 0.1) : input.finance.base_revenue != null ? Math.round(input.finance.base_revenue * 0.1) : null;
-        out.push({ dimension: w.id, value: target, text_zh: target != null ? `租金需谈至 ≤ $${target.toLocaleString()}/月，使占用成本比 ≤ 10%` : '补充租金与面积后重新评估占用成本比', text_en: target != null ? `Negotiate rent to ≤ $${target.toLocaleString()}/mo so occupancy cost ≤ 10%` : 'Provide rent and sqft to evaluate occupancy cost' });
+        const target = ceiling;
+        out.push({ dimension: w.id, value: target, text_zh: target != null ? `租金需谈至 ≤ $${target.toLocaleString()}/月（保守情景 × ${pctLabel} 占用成本）` : '补充租金与面积后重新评估占用成本比', text_en: target != null ? `Negotiate rent to ≤ $${target.toLocaleString()}/mo (conservative scenario × ${pctLabel} occupancy cost)` : 'Provide rent and sqft to evaluate occupancy cost' });
         break;
       }
       case 'demand_coverage': {

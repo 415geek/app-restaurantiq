@@ -56,7 +56,7 @@ import {
   Timeline,
   TwinBars,
 } from './charts';
-import { PALETTE, dataNotes, fmtDate, makeFormatters, nameKey, precheckReasons, probColor, ring, scoreColor, stripCitations, verdictLabel, type Formatters } from './format';
+import { PALETTE, customerFacing, dataNotes, fmtDate, isWithheld, makeFormatters, nameKey, precheckReasons, probColor, ring, scoreColor, stripCitations, verdictLabel, type Formatters } from './format';
 import { conceptStrings, fill, strings, type ConceptWording, type ReportStrings } from './i18n';
 import { MapFigure } from './map';
 import { collapseIfSparse, keepPopulated } from './sparse';
@@ -91,7 +91,59 @@ function conceptWordingOf(model: ReportModel): ConceptWording {
 
 function ctxOf(model: ReportModel, lang?: Locale): Ctx {
   const l = lang ?? toLocale(model.meta.language);
-  return { lang: l, S: conceptStrings(l, conceptWordingOf(model)), F: makeFormatters(l), t: (s) => plainText(s, l), field: (zh, en) => localizedField(zh, en, l) };
+  const base = conceptStrings(l, conceptWordingOf(model));
+  // 审计 §3.3: a ring that is a straight-line radius is labelled as one — never as a drive time.
+  const ringLabels = { ...base.ring };
+  for (const r of model.trade_area.rings) {
+    if (r.method !== 'radius') continue;
+    const mi = r.radius_mi ?? (r.area_sq_mi > 0 ? Math.round(Math.sqrt(r.area_sq_mi / Math.PI) * 10) / 10 : null);
+    if (mi == null) continue;
+    const miStr = String(mi);
+    const label = fill(r.id === 'walk10' ? base.withheld.ringWalkRadius : base.withheld.ringRadius, { mi: miStr });
+    const short = fill(base.withheld.ringRadiusShort, { mi: miStr });
+    ringLabels[r.id] = { label, short, legend: short };
+  }
+  const radiusRings = model.trade_area.rings.filter((r) => r.method === 'radius');
+  const allRadius = radiusRings.length > 0 && radiusRings.length === model.trade_area.rings.length;
+  const radii = radiusRings.map((r) => r.radius_mi ?? Math.round(Math.sqrt(r.area_sq_mi / Math.PI) * 10) / 10).filter((x): x is number => x != null).join(' · ');
+  const S: ReportStrings = allRadius
+    ? {
+        ...base,
+        ring: ringLabels,
+        p1: { ...base.p1, caption: base.withheld.captionRadius.replace('{radii}', radii) },
+        p3: { ...base.p3, methodSub: base.withheld.methodSubRadius.replace('{radii}', radii) },
+        map: { ...base.map, drives: base.withheld.drivesRadius.replace('{radii}', radii) },
+      }
+    : { ...base, ring: ringLabels };
+  return { lang: l, S, F: makeFormatters(l), t: (s) => plainText(s, l), field: (zh, en) => localizedField(zh, en, l) };
+}
+
+/** 审计 §10: the panel a precheck page shows instead of the numbers it withholds. */
+function WithheldPanel({ c, model, what }: { c: Ctx; model: ReportModel; what?: string }) {
+  const T = c.S.withheld;
+  const reasons = precheckReasons(model, c.lang);
+  const needs: string[] = [];
+  if (model.finance.rent_excluded) needs.push(T.needRent);
+  if (!model.competitors.guard_passed) needs.push(T.needSources);
+  if ((model.meta.degradations ?? []).some((d) => d.startsWith('concept_unconfirmed'))) needs.push(T.needConcept);
+  const sep = c.lang === 'zh' ? '；' : '; ';
+  return (
+    <div className="panel withheld-panel">
+      <p className="withheld-title">{T.title}</p>
+      <p>{what ?? T.lead}</p>
+      {reasons.length ? <p>{fill(T.reasons, { reasons: reasons.join(sep) })}</p> : null}
+      {needs.length ? <p>{fill(T.needs, { items: needs.join(c.lang === 'zh' ? '、' : ', ') })}</p> : null}
+    </div>
+  );
+}
+
+/** The archetype capacity cap the finance engine applied (defaults.yaml finance.capacity_cap_multiple; mirrored here so the page needs no YAML loader). */
+function getCapacityCapMultiple(): number {
+  return 1.5;
+}
+
+function EstimateBanner({ c }: { c: Ctx }) {
+  return <span className="estimate-banner">{c.S.withheld.estimate}</span>;
 }
 
 const PAGE_ICON: Record<PageId, IconType> = {
@@ -348,7 +400,7 @@ function Page1({ model, staticMaps, lang }: PageProps) {
               <VerdictBadge c={c} verdict={m.score.verdict} />
               {isUndecided(m.score.verdict) ? <p className="verdict-undecided">{undecidedNote(c.lang)}</p> : null}
               <div className="cover-keys">
-                <KeyNumber label={S.p1.score} value={`${F.num(m.score.total, 1)} / 100`} />
+                <KeyNumber label={S.p1.score} value={isWithheld(m) ? S.withheld.score : `${F.num(m.score.total, 1)} / 100`} />
                 <KeyNumber label={S.p1.completeness} value={`${F.int(m.confidence.total)} / 100`} sub={S.level[m.confidence.level]} />
               </div>
             </div>
@@ -386,7 +438,7 @@ function Page1({ model, staticMaps, lang }: PageProps) {
         <div className="cover-map">
           <MapFigure model={m} staticMap={staticMaps?.thumb ?? null} variant="thumb" lang={c.lang} />
         </div>
-        <div className="cover-map-caption">{fill(S.p1.caption, { ring: S.ring[m.trade_area.primary_ring].label, l1: m.competitors.counts.direct, l4: m.competitors.counts.anchors || m.competitors.l4.length })}</div>
+        <div className="cover-map-caption">{fill(S.p1.caption, { ring: S.ring[m.trade_area.primary_ring].label, l1: m.competitors.counts.direct, l4: m.competitors.anchors_known === false ? S.withheld.anchorsUnknown : m.competitors.counts.anchors || m.competitors.l4.length })}</div>
       </div>
     </PageShell>
   );
@@ -405,7 +457,9 @@ function PageRent({ model, lang }: PageProps) {
   const over = r != null && r.asking != null && r.gap_monthly != null && r.gap_monthly > 0;
   return (
     <PageShell c={c} model={m} pageId="page_rent" chips={<SourceChips model={m} ids={['D12']} model_labels={[T.chip]} lang={c.lang} />}>
-      {!r ? (
+      {isWithheld(m) ? (
+        <WithheldPanel c={c} model={m} what={S.withheld.rent} />
+      ) : !r ? (
         <div className="panel">{T.unavailable}</div>
       ) : (
         <>
@@ -501,12 +555,13 @@ function Page2({ model, lang }: PageProps) {
   const valueLines: string[] = [];
   const nearest = [...m.competitors.l1].filter((x) => x.rating_count != null && x.rating_count > 0).sort((a, b2) => a.distance_mi - b2.distance_mi)[0];
   if (nearest) valueLines.push(fill(S.pRent.valueCompetitor, { name: c.lang === 'zh' ? nearest.name_zh || nearest.name : nearest.name, mi: F.num(nearest.distance_mi, 2), n: F.int(nearest.rating_count) }));
-  const rc = m.value_modules?.rent_ceiling ?? null;
+  const withheld = isWithheld(m);
+  const rc = withheld ? null : (m.value_modules?.rent_ceiling ?? null);
   if (rc) {
     const gap = rc.gap_monthly != null && rc.gap_monthly > 0 && rc.gap_lease != null ? fill(S.pRent.valueRentGap, { gap: F.usd(rc.gap_monthly), total: F.usd(rc.gap_lease) }) : '';
     valueLines.push(fill(S.pRent.valueRent, { safe: F.usd(rc.safe) }) + gap);
   }
-  const rb = m.value_modules?.robustness ?? null;
+  const rb = withheld ? null : (m.value_modules?.robustness ?? null);
   if (rb) {
     // One line: weight stability + the flip point that would change the verdict (v4 §2.7).
     const dd = rb.drivers.find((d) => d.id === 'captured_demand');
@@ -529,11 +584,12 @@ function Page2({ model, lang }: PageProps) {
           {isUndecided(m.score.verdict) ? <p className="verdict-undecided">{undecidedNote(c.lang)}</p> : null}
         </div>
         <div className="summary-keys">
-          <KeyNumber label={S.p2.score} value={`${F.num(m.score.total, 1)}`} sub={S.p2.scoreSub} />
-          <KeyNumber label={`${S.p2.coverage}${xr}`} value={F.pct(m.demand.coverage_ratio)} sub={`${S.p2.coverageSub}${xr}`} />
+          <KeyNumber label={S.p2.score} value={withheld ? S.withheld.score : `${F.num(m.score.total, 1)}`} sub={S.p2.scoreSub} />
+          <KeyNumber label={`${S.p2.coverage}${xr}`} value={withheld ? S.withheld.number : F.pct(m.demand.coverage_ratio)} sub={`${S.p2.coverageSub}${xr}`} />
           <KeyNumber label={S.p2.completeness} value={`${F.int(m.confidence.total)}`} sub={fill(S.p2.completenessSub, { level: S.level[m.confidence.level] })} />
         </div>
       </div>
+      {withheld ? <WithheldPanel c={c} model={m} /> : null}
       {/* v4 §3: the report says what it did, in the customer's money, before any chart. */}
       {valueLines.length > 0 ? (
         <div className="value-block">
@@ -546,7 +602,7 @@ function Page2({ model, lang }: PageProps) {
         </div>
       ) : null}
       <div className="twin-wrap">
-        <h2 className="h2">{S.p2.chart}</h2>
+        <h2 className="h2">{S.p2.chart}{withheld ? <> <EstimateBanner c={c} /></> : null}</h2>
         <TwinBars breakeven={m.finance.breakeven_monthly} captured={m.demand.captured_monthly_usd} safety={m.finance.safety_monthly} lang={c.lang} exRent={noRent} />
       </div>
       <div className="three-col">
@@ -612,7 +668,7 @@ function Page3({ model, staticMaps, lang }: PageProps) {
       <div className="map-facts">
         <KeyNumber label={S.p3.primary} value={S.ring[m.trade_area.primary_ring].label} sub={fill(S.p3.primarySub, { area: F.num(p?.area_sq_mi, 2), bg: p?.block_groups ?? 0 })} />
         <KeyNumber label={S.p3.method} value={m.trade_area.isochrone_method === 'mapbox' ? S.p3.methodMapbox : S.p3.methodRadius} sub={S.p3.methodSub} />
-        <KeyNumber label={S.p3.places} value={F.int(cc.candidates_total)} sub={fill(S.p3.placesSub, { l1: cc.counts.direct, l2: cc.counts.same_category, l3: cc.counts.l3, l4: cc.l4.length })} />
+        <KeyNumber label={S.p3.places} value={F.int(cc.candidates_total)} sub={fill(S.p3.placesSub, { l1: cc.counts.direct, l2: cc.counts.same_category, l3: cc.counts.l3, l4: cc.anchors_known === false ? S.withheld.anchorsUnknown : cc.l4.length })} />
       </div>
       <XRef>{S.p3.xref}</XRef>
     </PageShell>
@@ -637,7 +693,7 @@ function Page4({ model, lang }: PageProps) {
     { key: 'hh', label: R.hh, en: 'Households', get: (r) => F.int(r.hh), county: NOT_APPLICABLE },
     { key: 'income', label: R.income, en: 'Median HH income', get: (r) => F.usd(r.median_income), county: F.usd(cb.median_income) },
     { key: 'chinese_share', label: R.chinese_share, en: 'Chinese-speaking HH', get: (r) => F.pct(r.chinese_hh_share, 1), county: F.pct(cb.chinese_hh_share, 1) },
-    { key: 'chinese_pop', label: R.chinese_pop, en: 'Chinese population', get: (r) => F.int(r.chinese_pop), county: NOT_APPLICABLE },
+    { key: 'chinese_pop', label: R.chinese_pop, en: 'Chinese-speaking-household pop. (est.)', get: (r) => F.int(r.chinese_pop), county: NOT_APPLICABLE },
     { key: 'jobs', label: R.jobs, en: 'Daytime jobs', get: (r) => F.int(r.jobs), county: NOT_APPLICABLE },
     { key: 'spend', label: R.spend, en: 'Restaurant spend / yr', get: (r) => F.usd(r.restaurant_spend_usd), county: NOT_APPLICABLE },
     { key: 'chinese_spend', label: R.chinese_spend, en: 'Chinese-food spend / yr', get: (r) => F.usd(r.chinese_spend_usd), county: NOT_APPLICABLE },
@@ -829,7 +885,7 @@ function Page6({ model, lang }: PageProps) {
               </tr>
               <tr>
                 <th>{S.p6.l4}</th>
-                <Cell num na={na}>{F.int(cc.l4.length)}</Cell>
+                <Cell num na={na}>{cc.anchors_known === false ? S.withheld.anchorsUnknown : F.int(cc.l4.length)}</Cell>
                 <Cell na={na}>{S.p6.l4Note}</Cell>
               </tr>
               <tr>
@@ -866,14 +922,14 @@ function Page6({ model, lang }: PageProps) {
           <h2 className="h2">{S.p6.ladder}</h2>
           <PriceLadder ladder={cc.price_ladder} lang={c.lang} />
           <div className="key-row">
-            <KeyNumber label={S.p6.closure} value={F.pct(cc.closure_rate, 1)} sub={S.p6.closureSub} />
+            <KeyNumber label={S.p6.closure} value={cc.closure_rate == null ? S.na : F.pct(cc.closure_rate, 1)} sub={S.p6.closureSub} />
             <KeyNumber label={S.p6.cluster} value={F.num(cc.cluster_score, 0)} sub={S.p6.clusterSub} />
           </div>
         </div>
       </div>
       <h2 className="h2">{S.p6.curve}</h2>
       <ClusterCurve walk10Count={cc.walk10_l1_l2_count} clusterScore={cc.cluster_score} lang={c.lang} />
-      {!cc.guard_passed ? <p className="table-note">{fill(S.p6.guard, { notes: cc.guard_notes.map(c.t).join(c.lang === 'zh' ? '；' : '; ') || na })}</p> : null}
+      {!cc.guard_passed ? <p className="table-note">{fill(S.p6.guard, { notes: cc.guard_notes.map((n) => customerFacing(n, c.lang)).join(c.lang === 'zh' ? '；' : '; ') || na })}</p> : null}
     </PageShell>
   );
 }
@@ -1123,7 +1179,7 @@ function Page8({ model, lang }: PageProps) {
   const v = m.competitors.void;
   const mine = m.score.alternatives.find((a) => a.cuisine === m.input.cuisine);
   const conds = [
-    { ok: v.conditions.chinese_pop_ok, label: S.p8.condPop, en: 'Chinese population' },
+    { ok: v.conditions.chinese_pop_ok, label: S.p8.condPop, en: 'Chinese-speaking-household population (est.)' },
     { ok: v.conditions.density_ok, label: S.p8.condDensity, en: 'Density vs hub median' },
     { ok: v.conditions.l2_ok, label: S.p8.condL2, en: 'Other Chinese supply present' },
   ];
@@ -1210,6 +1266,9 @@ function Page8({ model, lang }: PageProps) {
         </table>
       ) : null}
       <h2 className="h2">{S.p8.alternatives}</h2>
+      {isWithheld(m) ? (
+        <WithheldPanel c={c} model={m} what={S.withheld.alts} />
+      ) : (
       <table className="data-table">
         <thead>
           <tr>
@@ -1240,6 +1299,7 @@ function Page8({ model, lang }: PageProps) {
           </tr>
         </tbody>
       </table>
+      )}
       <XRef>{fill(S.p8.xref, { n: m.score.alternatives.length })}</XRef>
     </PageShell>
   );
@@ -1253,10 +1313,20 @@ function Page9({ model, lang }: PageProps) {
   const { S, F } = c;
   const d = model.demand;
   const parts = d.by_ring.map((r) => ({ label: S.ring[r.ring].short, value: r.monthly_usd, share: r.share }));
+  // 审计 §7 (page 11): the workplace lunch pool is the remainder of the captured total — drawn, so the segments add up to the total.
+  const ringSum = d.by_ring.reduce((a, r) => a + r.monthly_usd, 0);
+  const remainder = d.captured_monthly_usd != null ? d.captured_monthly_usd - ringSum : 0;
+  if (parts.length && remainder > 0 && d.captured_monthly_usd) parts.push({ label: S.p5.jobsWalk, value: Math.round(remainder), share: Math.round((remainder / d.captured_monthly_usd) * 1000) / 1000 });
   return (
     <PageShell c={c} model={model} pageId="page_9" chips={<SourceChips model={model} ids={['D2', 'D10', 'D5', 'D6']} model_labels={[S.p9.chipHuff]} lang={c.lang} />}>
+      {isWithheld(model) ? <EstimateBanner c={c} /> : null}
       <h2 className="h2">{S.p9.byRing}</h2>
       {parts.length ? <StackedRingBar parts={parts} total={d.captured_monthly_usd} lang={c.lang} /> : <p className="table-note">{S.na}</p>}
+      {d.excluded_rings?.length ? (
+        <p className="table-note">
+          {fill(S.withheld.excludedRings, { rings: d.excluded_rings.map((r) => S.ring[r.ring].short).join(' · '), usd: F.usd(d.excluded_rings.reduce((a, r) => a + r.monthly_usd, 0)), radius: String(d.coverage_radius_mi ?? '') })}
+        </p>
+      ) : null}
       <div className="two-col">
         <div>
           <h2 className="h2">{S.p9.daypart}</h2>
@@ -1342,6 +1412,7 @@ function Page10({ model, lang }: PageProps) {
   const xr = noRent ? S.exRent : '';
   return (
     <PageShell c={c} model={model} pageId="page_10" chips={<SourceChips model={model} ids={['D12', 'D8']} model_labels={[S.p10.chipBreakeven, S.p10.chipSensitivity]} lang={c.lang} />}>
+      {isWithheld(model) ? <EstimateBanner c={c} /> : null}
       <div className="two-col">
         <div>
           <table className="data-table">
@@ -1397,7 +1468,7 @@ function Page10({ model, lang }: PageProps) {
             <KeyNumber label={noRent ? S.p10.breakevenNoRent : S.p10.breakeven} value={F.usd(f.breakeven_monthly)} sub={S.p10.breakevenSub} />
             <KeyNumber label={noRent ? S.p10.safetyNoRent : S.p10.safety} value={F.usd(f.safety_monthly)} sub={S.p10.safetySub} />
           </div>
-          {noRent ? <KeyNumber label={S.p10.maxRent} value={F.usd(f.max_rent_for_10pct_usd)} sub={S.p10.maxRentSub} /> : null}
+          {noRent ? <KeyNumber label={S.p10.maxRent} value={isWithheld(model) ? S.withheld.number : F.usd(f.max_rent_for_10pct_usd)} sub={S.p10.maxRentSub} /> : null}
           {f.payback_months != null ? <KeyNumber label={S.p10.payback} value={fill(S.p10.paybackValue, { n: F.int(f.payback_months) })} sub={fill(S.p10.paybackSub, { capex: F.usd(model.input.capex_usd) })} /> : null}
           <table className="data-table compact">
             <tbody>
@@ -1469,6 +1540,8 @@ function Page10({ model, lang }: PageProps) {
       <p className="table-note">
         {fill(S.p10.note, { method: c.t(f.method) })}
         {f.payback_months == null ? S.p10.noCapex : ''}
+        {f.capacity_bound ? ` ${fill(S.withheld.capacityBound, { cap: String(getCapacityCapMultiple()) })}` : ''}
+        {(f.review_flags ?? []).some((x) => x.startsWith('operating_margin')) ? ` ${S.withheld.reviewMargin}` : ''}
       </p>
     </PageShell>
   );
@@ -1504,12 +1577,10 @@ function Page11({ model, lang }: PageProps) {
                 {dimensionName(d, c.lang)}
                 {zh ? <span className="th-en">{d.label_en}</span> : null}
               </th>
-              <Cell num na={S.na}>{F.num(d.score, 1)}</Cell>
-              <td>
-                <ScoreMeter score={d.score} lang={c.lang} />
-              </td>
+              <Cell num na={S.na}>{d.scored === false ? <span className="score-na">{S.withheld.na}</span> : F.num(d.score, 1)}</Cell>
+              <td>{d.scored === false ? null : <ScoreMeter score={d.score} lang={c.lang} />}</td>
               <Cell num na={S.na}>{F.int(d.weight)}%</Cell>
-              <Cell num na={S.na}>{F.num(d.weighted, 2)}</Cell>
+              <Cell num na={S.na}>{d.scored === false ? '—' : F.num(d.weighted, 2)}</Cell>
               <Cell na={S.na}>{d.drivers.length ? d.drivers.map(c.t).join(sep) : S.na}</Cell>
             </tr>
           ))}
@@ -1521,12 +1592,19 @@ function Page11({ model, lang }: PageProps) {
             </td>
             <Cell num na={S.na}>{F.int(weightSum)}%</Cell>
             <Cell num className="key-inline" na={S.na}>
-              {F.num(s.total, 1)}
+              {isWithheld(model) ? S.withheld.score : F.num(s.total, 1)}
             </Cell>
             <Cell na={S.na}>
               <VerdictBadge c={c} verdict={s.verdict} size="sm" />
             </Cell>
           </tr>
+          {(s.scored_weight ?? 100) < 100 ? (
+            <tr>
+              <td colSpan={6} className="table-note">
+                {fill(S.withheld.scoredWeight, { sw: String(s.scored_weight ?? 100) })}
+              </td>
+            </tr>
+          ) : null}
         </tbody>
       </table>
       <div className="two-col">
@@ -1673,6 +1751,7 @@ function PageRobust({ model, lang }: PageProps) {
   };
   return (
     <PageShell c={c} model={m} pageId="page_robust" chips={<SourceChips model={m} ids={['D12']} model_labels={[T.chip]} lang={c.lang} />}>
+      {isWithheld(m) ? <WithheldPanel c={c} model={m} /> : null}
       {!r ? (
         <div className="panel">{T.unavailable}</div>
       ) : (
@@ -1969,7 +2048,7 @@ function Page15({ model, lang }: PageProps) {
   const cuisine = zh ? m.input.cuisine_label_zh : cuisineName(m.input, c.lang);
   const cov = m.demand.coverage_ratio;
   const occ = m.finance.occupancy_cost_ratio;
-  const weakest = [...m.score.dimensions].sort((a, b) => a.score - b.score)[0];
+  const weakest = [...m.score.dimensions.filter((d) => d.scored !== false)].sort((a, b) => a.score - b.score)[0];
   const probRank = { high: 0, medium: 1, low: 2 } as const;
   const topRisk = [...m.risks].sort((a, b) => probRank[a.prob] - probRank[b.prob] || (b.impact_usd ?? 0) - (a.impact_usd ?? 0))[0];
   const alts = m.score.alternatives.filter((a) => a.cuisine !== m.input.cuisine).slice(0, 3);
@@ -1982,18 +2061,20 @@ function Page15({ model, lang }: PageProps) {
   // break-even / coverage figure is labelled ex-rent; no rent is assumed anywhere on the page.
   const noRent = m.finance.rent_excluded;
   const xr = noRent ? S.exRent : '';
-  const maxRent = F.usd(m.finance.max_rent_for_10pct_usd);
+  const withheld = isWithheld(m);
+  const maxRent = withheld ? S.withheld.number : F.usd(m.finance.max_rent_for_10pct_usd);
 
-  const vars = { cuisine, verdict: v.label, captured: F.usd(m.demand.captured_monthly_usd), breakeven: F.usd(m.finance.breakeven_monthly), coverage: F.pct(cov), occupancy: F.pct(occ, 1), score: F.num(m.score.total, 1), maxRent };
-  const conclusion =
-    fill(noRent ? S.p15.conclusionNoRent : S.p15.conclusion, vars) +
-    (weakest ? fill(S.p15.weakest, { dim: dimensionName(weakest, c.lang), score: F.num(weakest.score, 0) }) : S.p15.weakestNone) +
-    (topRisk ? fill(S.p15.topRisk, { risk: c.field(topRisk.risk_zh, topRisk.risk_en) }) : '') +
-    (bestAlt && m.score.verdict !== 'GO' ? fill(S.p15.bestAlt, { alt: altName(bestAlt), score: F.num(bestAlt.total, 1), verdict: verdictLabel(bestAlt.verdict, c.lang).label }) : '');
+  const vars = { cuisine, verdict: v.label, captured: withheld ? S.withheld.number : F.usd(m.demand.captured_monthly_usd), breakeven: withheld ? S.withheld.number : F.usd(m.finance.breakeven_monthly), coverage: withheld ? S.withheld.number : F.pct(cov), occupancy: F.pct(occ, 1), score: withheld ? S.withheld.score : F.num(m.score.total, 1), maxRent };
+  const conclusion = withheld
+    ? fill(S.p15.conclusionWithheld, { cuisine, reasons: precheckReasons(m, c.lang).join(zh ? '；' : '; ') || S.na })
+    : fill(noRent ? S.p15.conclusionNoRent : S.p15.conclusion, vars) +
+      (weakest ? fill(S.p15.weakest, { dim: dimensionName(weakest, c.lang), score: F.num(weakest.score, 0) }) : S.p15.weakestNone) +
+      (topRisk ? fill(S.p15.topRisk, { risk: c.field(topRisk.risk_zh, topRisk.risk_en) }) : '') +
+      (bestAlt && m.score.verdict !== 'GO' ? fill(S.p15.bestAlt, { alt: altName(bestAlt), score: F.num(bestAlt.total, 1), verdict: verdictLabel(bestAlt.verdict, c.lang).label }) : '');
 
   const nextSteps = [
     conds.length ? fill(S.p15.step1, { n: conds.length }) : S.p15.step1None,
-    noRent ? fill(S.p15.step2NoRent, { maxRent }) : occ != null && occ > 0.1 ? fill(S.p15.step2, { occ: F.pct(occ, 1) }) : S.p15.step2Ok,
+    withheld ? S.p15.step2Withheld : noRent ? fill(S.p15.step2NoRent, { maxRent }) : occ != null && occ > 0.1 ? fill(S.p15.step2, { occ: F.pct(occ, 1) }) : S.p15.step2Ok,
     missing.length ? S.p15.step3 : S.p15.step3Ok,
   ];
 
@@ -2005,9 +2086,9 @@ function Page15({ model, lang }: PageProps) {
           {isUndecided(m.score.verdict) ? <p className="verdict-undecided">{undecidedNote(c.lang)}</p> : null}
         </div>
         <div className="summary-keys">
-          <KeyNumber label={`${S.p15.coverage}${xr}`} value={F.pct(cov)} sub={`${S.p15.coverageSub}${xr}`} />
+          <KeyNumber label={`${S.p15.coverage}${xr}`} value={withheld ? S.withheld.number : F.pct(cov)} sub={`${S.p15.coverageSub}${xr}`} />
           {noRent ? <KeyNumber label={S.p15.maxRent} value={maxRent} sub={S.p15.maxRentSub} /> : <KeyNumber label={S.p15.occupancy} value={F.pct(occ, 1)} sub={S.p15.occupancySub} />}
-          <KeyNumber label={S.p15.score} value={`${F.num(m.score.total, 1)}`} sub={S.p15.scoreSub} />
+          <KeyNumber label={S.p15.score} value={withheld ? S.withheld.score : `${F.num(m.score.total, 1)}`} sub={S.p15.scoreSub} />
         </div>
       </div>
       <p className="final-conclusion">{conclusion}</p>

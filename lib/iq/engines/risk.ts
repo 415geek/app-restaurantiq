@@ -59,20 +59,16 @@ export function computeRisks(m: Model): ReportModel['risks'] {
   // be assessed and every break-even figure in the report is ex-rent. Say so, never guess.
   if (f.rent_excluded) {
     const ceiling = f.max_rent_for_10pct_usd;
+    // 审计 §7 (page 14): the rent ceiling is a negotiation target, not a loss — it
+    // never enters the priced register as an "impact". The risk is the unknown.
     push({
       risk_zh: '未提供月租：占用成本比无法评估，保本线不含租金',
       risk_en: 'Monthly rent not provided: occupancy cost cannot be assessed; break-even excludes rent',
       prob: 'high',
-      ...(ceiling != null && captured != null
-        ? quantified(
-            ceiling,
-            `捕获月需求 ${usd(captured)} × ${pct(OCCUPANCY_LIMIT)} = 可承受月租上限 ${usd(ceiling)}；这笔月度占用成本目前完全未知`,
-            `Captured monthly demand ${usd(captured)} × ${pct(OCCUPANCY_LIMIT)} = ${usd(ceiling)} affordable monthly rent — a monthly occupancy cost that is currently unknown`,
-          )
-        : unquantified(
-            '既没有月租，也没有捕获月需求，算不出可承受的租金上限',
-            'Neither a monthly rent nor a captured monthly demand is available, so no affordable-rent ceiling can be derived',
-          )),
+      ...unquantified(
+        ceiling != null ? `租金上限 ${usd(ceiling)}（保守情景 × 目标占用成本比）是谈判目标，不是损失金额；真实月租未知，无法计量` : '既没有月租，也没有可用的营收情景，算不出可承受的租金上限',
+        ceiling != null ? `The rent ceiling ${usd(ceiling)} (conservative scenario × target occupancy) is a negotiation target, not a loss; the actual rent is unknown, so no amount can be derived` : 'Neither a monthly rent nor a usable revenue scenario is available, so no affordable-rent ceiling can be derived',
+      ),
       trigger: '—',
       hedge: '在「补充信息」里填写月租后重新生成；租金以本报告给出的上限为目标',
     });

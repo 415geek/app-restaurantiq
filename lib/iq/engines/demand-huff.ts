@@ -215,9 +215,12 @@ export function computeHuff(input: HuffInput): HuffResult {
           monthly_usd: Math.round(perDaypart[id]),
         }));
 
-  const totalAnnualRing = Object.values(ringAnnual).reduce((s, v) => s + (v ?? 0), 0);
+  // 审计 §7 (page 11): ring shares are shares of the CAPTURED total the chart is drawn
+  // against, so segments and the printed total agree; the workplace lunch pool is the
+  // remainder and is drawn as its own segment.
+  const capturedForShare = capturedMonthly != null && capturedMonthly > 0 ? capturedMonthly : null;
   const by_ring = (Object.entries(ringAnnual) as Array<[RingId, number]>)
-    .map(([ring, v]) => ({ ring, monthly_usd: Math.round(v / 12), share: totalAnnualRing > 0 ? Math.round((v / totalAnnualRing) * 1000) / 1000 : 0 }))
+    .map(([ring, v]) => ({ ring, monthly_usd: Math.round(v / 12), share: capturedForShare ? Math.round((v / 12 / capturedForShare) * 1000) / 1000 : 0 }))
     .sort((a, b) => b.monthly_usd - a.monthly_usd);
 
   const totalDiverted = Object.values(shareAccum).reduce((s, v) => s + v, 0) + residentAnnual;
@@ -249,4 +252,55 @@ function ringFromWeights(w: Partial<Record<RingId, number>>): RingId | null {
   }
   const any = (['drive15', 'drive10', 'drive5', 'walk10'] as RingId[]).find((id) => (w[id] ?? 0) > 0);
   return any ?? null;
+}
+
+
+/**
+ * 审计 §3.2: demand and competitor boundaries must match. A Huff share computed
+ * against competitors found within ~1 mile says nothing about residents 5 miles
+ * out — their own neighbourhood restaurants were never in the choice set, so the
+ * site's share there is overstated. Rings that lie beyond the radius the
+ * competitor sources actually covered are taken out of the captured total and
+ * listed as excluded (the report shows them as "not counted", never silently).
+ * The walk10 workplace pool sits inside the smallest ring and is always kept.
+ */
+export function alignCaptureToCoverage(
+  huff: HuffResult,
+  rings: Array<{ id: RingId; radius_mi: number | null; area_sq_mi: number }>,
+  coverage_radius_mi: number | null,
+): { huff: HuffResult; excluded: Array<{ ring: RingId; monthly_usd: number; radius_mi: number | null }>; coverage_radius_mi: number | null } {
+  if (coverage_radius_mi == null || huff.captured_monthly_usd == null) return { huff, excluded: [], coverage_radius_mi };
+  const radiusOf = (id: RingId): number | null => {
+    const r = rings.find((x) => x.id === id);
+    if (!r) return null;
+    return r.radius_mi ?? (r.area_sq_mi > 0 ? Math.round(Math.sqrt(r.area_sq_mi / Math.PI) * 10) / 10 : null);
+  };
+  const tolerance = 0.15;
+  const excluded: Array<{ ring: RingId; monthly_usd: number; radius_mi: number | null }> = [];
+  const kept: HuffResult['by_ring'] = [];
+  for (const br of huff.by_ring) {
+    const r = radiusOf(br.ring);
+    if (r != null && r > coverage_radius_mi + tolerance) excluded.push({ ring: br.ring, monthly_usd: br.monthly_usd, radius_mi: r });
+    else kept.push(br);
+  }
+  if (!excluded.length) return { huff, excluded: [], coverage_radius_mi };
+  const removed = excluded.reduce((s, e) => s + e.monthly_usd, 0);
+  const captured = Math.max(0, huff.captured_monthly_usd - removed);
+  const scale = huff.captured_monthly_usd > 0 ? captured / huff.captured_monthly_usd : 0;
+  const sc = (v: number | null) => (v == null ? null : Math.round(v * scale));
+  const resident = huff.resident_usd == null ? null : Math.max(0, huff.resident_usd - removed);
+  const by_ring = kept.map((b) => ({ ...b, share: captured > 0 ? Math.round((b.monthly_usd / captured) * 1000) / 1000 : 0 }));
+  return {
+    huff: {
+      ...huff,
+      captured_monthly_usd: Math.round(captured),
+      resident_usd: resident,
+      lunch_usd: sc(huff.lunch_usd),
+      dinner_usd: sc(huff.dinner_usd),
+      dayparts: huff.dayparts.map((d) => ({ ...d, monthly_usd: Math.round(d.monthly_usd * scale) })),
+      by_ring,
+    },
+    excluded,
+    coverage_radius_mi,
+  };
 }

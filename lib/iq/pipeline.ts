@@ -31,9 +31,10 @@ import {
   type LlmClassifier,
 } from './engines/competitor';
 import { computeConfidence, type SourceStatusMap } from './engines/confidence';
-import { buildConditions, dimensionRow, scoreDemandCoverage, scoreDimensions, scoreFinancialViability, totalScore, verdictFor, type ScoreInput } from './engines/cuisine-fit';
+import { buildConditions, dimensionRow, scoreDemandCoverage, scoreDimensions, scoreFinancialViability, scoredWeight, totalScore, verdictFor, type ScoreInput } from './engines/cuisine-fit';
 import { computeConceptShare, type DemandBasis } from './engines/cuisine-share';
-import { computeHuff, lunchAudienceFor, type HuffCompetitor, type HuffResult } from './engines/demand-huff';
+import { alignCaptureToCoverage, computeHuff, lunchAudienceFor, type HuffCompetitor, type HuffResult } from './engines/demand-huff';
+import { YELP_RADIUS_M } from './data/yelp';
 import { checkInputSanity, inputBlocked } from './engines/input-sanity';
 import { computeRentCeiling } from './engines/rent-ceiling';
 import { computeDecisionRobustness } from './engines/decision-robustness';
@@ -383,11 +384,23 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     // §4.2: which Layer-1 radii D6 actually searched — the void guard needs both 800 and 1600 m.
     l1_query: { layers_tried: googleData?.l1_layers_tried ?? [], radius_m: googleData?.l1_search_radius_m ?? null, pool_truncated: googleData?.pool_truncated === true },
   });
-  // The candidate pool is the 5-mi Overture base; without it the Layer-1 reach is what Google searched.
+  // 审计 §3.2: the pool radius is the reach of the sources that actually RETURNED —
+  // the 5-mi Overture base when loaded, else the widest of the live searches
+  // (Google Layer-1 radius, Yelp 1.6 km). A failed source contributes nothing;
+  // a report with only Yelp has a 1-mile pool, not a 5-mile one.
   const overtureLoadedForPool = Boolean(bundle.overture?.data?.loaded);
+  const googleOkForPool = bundle.google?.status === 'ok' || bundle.google?.status === 'partial';
+  const yelpOkForPool = bundle.yelp?.status === 'ok' || bundle.yelp?.status === 'partial';
+  const liveRadii = [googleOkForPool ? (googleData?.l1_search_radius_m ?? 0) : 0, yelpOkForPool ? YELP_RADIUS_M : 0];
+  const liveRadiusM = Math.max(...liveRadii);
   competitors.pool_radius_mi = overtureLoadedForPool
     ? Math.round((CANDIDATE_POOL_RADIUS_M / MI) * 10) / 10
-    : Math.round(((googleData?.l1_search_radius_m ?? CANDIDATE_POOL_RADIUS_M) / MI) * 10) / 10;
+    : liveRadiusM > 0
+      ? Math.round((liveRadiusM / MI) * 10) / 10
+      : undefined;
+  // 审计 §2.4 / §7: anchors and closures need a POI source that returned; with none, they are unknown, not zero.
+  competitors.anchors_known = overtureLoadedForPool || googleOkForPool;
+  if (!googleOkForPool) competitors.closure_rate = null;
   competitors.l1_nearest_outside_pool = nearestSameCuisineOutsidePool(bundle, siteLL, site.cuisine);
   // Google-side failure with an empty pool is a pipeline failure, not "no competition" (R1).
   if (bundle.google?.status === 'failed' && (bundle.overture?.status === 'failed' || !bundle.overture?.data?.loaded)) {
@@ -421,7 +434,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
   // ── Demand (Phase 2.4) ──────────────────────────────────────────────────
   const lunchTicket = Math.round(ticketIn * 0.75);
   const chineseShareOf = (ring: Ring) => ring.chinese_hh_share ?? county.chinese_hh_share ?? 0.1;
-  const huff = computeHuff({
+  const huffRaw = computeHuff({
     site: siteLL,
     range_class: cu.range_class,
     competitors: huffCompetitorsOf(competitors),
@@ -432,6 +445,13 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     // §4.3: the concept's own daypart table drives the split of the resident pool.
     dayparts: cu.dayparts,
   });
+  // 审计 §3.2: rings the competitor sources never covered are not counted as captured demand.
+  const demandAlign = alignCaptureToCoverage(
+    huffRaw,
+    tradeArea.rings.map((r) => ({ id: r.id, radius_mi: r.radius_mi, area_sq_mi: r.area_sq_mi })),
+    competitors.pool_radius_mi ?? null,
+  );
+  const huff = demandAlign.huff;
 
   // ── Input sanity (v4 §1.3) ──────────────────────────────────────────────
   // A rent or ticket that fails the plausibility check is NOT scored until the
@@ -504,6 +524,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
         avg_rating_l1: comp.avg_rating_l1,
         closure_rate: comp.closure_rate,
         l1_delivery_share: delivery.length ? delivery.filter((x) => x.offers_delivery).length / delivery.length : null,
+        pool_ok: comp.guard_passed,
       },
       access: {
         walkable_rail: walkable,
@@ -512,7 +533,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
         parking: access.parking,
         transit_commute_share: access.commute_mix.transit,
       },
-      finance: { occupancy_cost_ratio: fin.occupancy_cost_ratio, rent: fin.fixed_cost.rent, breakeven_monthly: fin.breakeven_monthly, safety_monthly: fin.safety_monthly, base_revenue: fin.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null },
+      finance: { occupancy_cost_ratio: fin.occupancy_cost_ratio, rent: fin.fixed_cost.rent, breakeven_monthly: fin.breakeven_monthly, safety_monthly: fin.safety_monthly, base_revenue: fin.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null, max_rent_for_10pct_usd: fin.max_rent_for_10pct_usd, rent_target_ratio: fin.rent_target_ratio },
       demand: { captured_monthly_usd: hf.captured_monthly_usd, lunch_usd: hf.lunch_usd, dinner_usd: hf.dinner_usd, dayparts: hf.dayparts },
     };
   };
@@ -684,6 +705,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
       void: competitors.void,
       metro_sub_cuisine_total: competitors.metro_sub_cuisine_total,
       pool_radius_mi: competitors.pool_radius_mi,
+      anchors_known: competitors.anchors_known ?? true,
       l1_nearest_outside_pool: competitors.l1_nearest_outside_pool ?? null,
       brand_anchors: competitors.brand_anchors ?? [],
       l1_search_radius_m: competitors.l1_search_radius_m,
@@ -707,13 +729,15 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
       dayparts: huff.dayparts,
       coverage_ratio,
       by_ring: huff.by_ring,
+      coverage_radius_mi: demandAlign.coverage_radius_mi,
+      excluded_rings: demandAlign.excluded,
       cuisine_share: share.share,
       cuisine_share_method: share.method,
       huff: huff.huff,
     },
     access,
     finance,
-    score: { total, verdict: verdictFor(total, rentMissing), dimensions: dims, conditions, alternatives, user_cuisine_rank, cannibalization },
+    score: { total, verdict: verdictFor(total, rentMissing), dimensions: dims, scored_weight: scoredWeight(dims), conditions, alternatives, user_cuisine_rank, cannibalization },
     confidence,
     sources,
     narrative: {},
@@ -790,7 +814,7 @@ export function rederiveWithoutRent(model: ReportModel): ReportModel {
       parking: m.access.parking,
       transit_commute_share: m.access.commute_mix.transit,
     },
-    finance: { occupancy_cost_ratio: finance.occupancy_cost_ratio, rent: finance.fixed_cost.rent, breakeven_monthly: finance.breakeven_monthly, safety_monthly: finance.safety_monthly, base_revenue: finance.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null },
+    finance: { occupancy_cost_ratio: finance.occupancy_cost_ratio, rent: finance.fixed_cost.rent, breakeven_monthly: finance.breakeven_monthly, safety_monthly: finance.safety_monthly, base_revenue: finance.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null, max_rent_for_10pct_usd: finance.max_rent_for_10pct_usd, rent_target_ratio: finance.rent_target_ratio },
     demand: { captured_monthly_usd: captured, lunch_usd: m.demand.lunch_usd, dinner_usd: m.demand.dinner_usd, dayparts: m.demand.dayparts },
   };
   const cov = scoreDemandCoverage(coverage_ratio);
@@ -811,6 +835,7 @@ export function rederiveWithoutRent(model: ReportModel): ReportModel {
     total,
     verdict: verdictFor(total, true),
     dimensions: dims,
+    scored_weight: scoredWeight(dims),
     conditions: buildConditions(dims, scoreInput),
     alternatives,
     user_cuisine_rank: Math.max(1, alternatives.findIndex((a) => a.cuisine === m.input.cuisine) + 1),

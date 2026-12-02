@@ -16,31 +16,32 @@ import { VERDICT_COPY } from '../conclusion/conclusion';
 import type { DaypartId } from '../params';
 import type { ReportModel } from '../model/schema';
 import { localizedField, plainEn, plainEs, plainZh } from './plain';
+import { pageNumber, resolvePageRefs } from './page-numbers';
 
 export { hasCjk, localizedField, plainEn, plainEs, plainText, plainZh } from './plain';
 
 export type PageId = `page_${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15}` | 'page_rent' | 'page_robust';
 
 export const PAGES: Array<{ id: PageId; n: number; zh: string; en: string; es: string; fragment: string[] }> = [
-  { id: 'page_1', n: 1, zh: '报告概览', en: 'At a Glance', es: 'Resumen rápido', fragment: ['meta', 'input', 'score.total', 'score.verdict', 'confidence.total'] },
+  { id: 'page_1', n: pageNumber('page_1'), zh: '报告概览', en: 'At a Glance', es: 'Resumen rápido', fragment: ['meta', 'input', 'score.total', 'score.verdict', 'confidence.total'] },
   // v4 §2.1: the negotiation number sits right after the overview — the first thing a customer can take to a landlord.
-  { id: 'page_rent', n: 2, zh: '租金上限', en: 'Rent Ceiling', es: 'Tope de alquiler', fragment: ['value_modules.rent_ceiling', 'finance.breakeven_monthly', 'finance.rent_excluded', 'input.rent_usd'] },
-  { id: 'page_2', n: 3, zh: '执行摘要', en: 'Executive Summary', es: 'Resumen ejecutivo', fragment: ['score', 'demand', 'finance.breakeven_monthly', 'finance.safety_monthly', 'finance.rent_excluded', 'risks', 'competitors.l1', 'competitors.l2_count', 'trade_area.primary_ring'] },
-  { id: 'page_3', n: 4, zh: '商圈地图', en: 'Trade Area Map', es: 'Mapa del área comercial', fragment: ['trade_area.primary_ring', 'trade_area.rings', 'competitors.l1', 'competitors.l2_count', 'competitors.l4', 'access.transit'] },
-  { id: 'page_4', n: 5, zh: '商圈需求', en: 'Demand Coverage', es: 'Demanda del área', fragment: ['trade_area', 'demand.cuisine_share'] },
-  { id: 'page_5', n: 6, zh: '客群画像', en: 'Audience', es: 'Perfil de clientes', fragment: ['audience', 'trade_area.rings', 'demand.lunch_usd', 'demand.dinner_usd', 'demand.dayparts'] },
-  { id: 'page_6', n: 7, zh: '竞争格局', en: 'Competitive Landscape', es: 'Panorama competitivo', fragment: ['competitors'] },
-  { id: 'page_7', n: 8, zh: '直接竞品对标', en: 'Direct Competitors', es: 'Competidores directos', fragment: ['competitors.l1', 'competitors.benchmark_revenue_band', 'finance.breakeven_monthly', 'finance.rent_excluded', 'competitors.pool_radius_mi', 'competitors.l1_nearest_outside_pool', 'competitors.guard_passed', 'competitors.l1_search_radius_m', 'competitors.l1_layers_tried', 'competitors.brand_anchors'] },
-  { id: 'page_8', n: 9, zh: '品类缺口与替代菜系', en: 'Category Gap & Alternatives', es: 'Hueco de categoría y alternativas', fragment: ['competitors.void', 'competitors.density_per_10k_chinese', 'score.alternatives', 'score.user_cuisine_rank'] },
-  { id: 'page_9', n: 10, zh: '需求捕获模型', en: 'Demand Capture', es: 'Captura de demanda', fragment: ['demand', 'finance.breakeven_monthly', 'finance.rent_excluded'] },
-  { id: 'page_10', n: 11, zh: '财务模型', en: 'Financial Model', es: 'Modelo financiero', fragment: ['finance', 'input.rent_usd', 'input.seats'] },
-  { id: 'page_11', n: 12, zh: '菜系匹配评分', en: 'Cuisine Fit Score', es: 'Puntuación de encaje', fragment: ['score.total', 'score.verdict', 'score.dimensions', 'score.conditions'] },
-  { id: 'page_12', n: 13, zh: '风险登记', en: 'Risk Register', es: 'Registro de riesgos', fragment: ['risks', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'demand.coverage_ratio', 'finance.scenarios', 'finance.safety_monthly', 'finance.breakeven_monthly', 'finance.sensitivity'] },
+  { id: 'page_rent', n: pageNumber('page_rent'), zh: '租金上限', en: 'Rent Ceiling', es: 'Tope de alquiler', fragment: ['value_modules.rent_ceiling', 'finance.breakeven_monthly', 'finance.rent_excluded', 'input.rent_usd'] },
+  { id: 'page_2', n: pageNumber('page_2'), zh: '执行摘要', en: 'Executive Summary', es: 'Resumen ejecutivo', fragment: ['score', 'demand', 'finance.breakeven_monthly', 'finance.safety_monthly', 'finance.rent_excluded', 'risks', 'competitors.l1', 'competitors.l2_count', 'trade_area.primary_ring'] },
+  { id: 'page_3', n: pageNumber('page_3'), zh: '商圈地图', en: 'Trade Area Map', es: 'Mapa del área comercial', fragment: ['trade_area.primary_ring', 'trade_area.rings', 'competitors.l1', 'competitors.l2_count', 'competitors.l4', 'access.transit'] },
+  { id: 'page_4', n: pageNumber('page_4'), zh: '商圈需求', en: 'Demand Coverage', es: 'Demanda del área', fragment: ['trade_area', 'demand.cuisine_share'] },
+  { id: 'page_5', n: pageNumber('page_5'), zh: '客群画像', en: 'Audience', es: 'Perfil de clientes', fragment: ['audience', 'trade_area.rings', 'demand.lunch_usd', 'demand.dinner_usd', 'demand.dayparts'] },
+  { id: 'page_6', n: pageNumber('page_6'), zh: '竞争格局', en: 'Competitive Landscape', es: 'Panorama competitivo', fragment: ['competitors'] },
+  { id: 'page_7', n: pageNumber('page_7'), zh: '直接竞品对标', en: 'Direct Competitors', es: 'Competidores directos', fragment: ['competitors.l1', 'competitors.benchmark_revenue_band', 'finance.breakeven_monthly', 'finance.rent_excluded', 'competitors.pool_radius_mi', 'competitors.l1_nearest_outside_pool', 'competitors.guard_passed', 'competitors.l1_search_radius_m', 'competitors.l1_layers_tried', 'competitors.brand_anchors'] },
+  { id: 'page_8', n: pageNumber('page_8'), zh: '品类缺口与替代菜系', en: 'Category Gap & Alternatives', es: 'Hueco de categoría y alternativas', fragment: ['competitors.void', 'competitors.density_per_10k_chinese', 'score.alternatives', 'score.user_cuisine_rank'] },
+  { id: 'page_9', n: pageNumber('page_9'), zh: '需求捕获模型', en: 'Demand Capture', es: 'Captura de demanda', fragment: ['demand', 'finance.breakeven_monthly', 'finance.rent_excluded'] },
+  { id: 'page_10', n: pageNumber('page_10'), zh: '财务模型', en: 'Financial Model', es: 'Modelo financiero', fragment: ['finance', 'input.rent_usd', 'input.seats'] },
+  { id: 'page_11', n: pageNumber('page_11'), zh: '菜系匹配评分', en: 'Cuisine Fit Score', es: 'Puntuación de encaje', fragment: ['score.total', 'score.verdict', 'score.dimensions', 'score.conditions'] },
+  { id: 'page_12', n: pageNumber('page_12'), zh: '风险登记', en: 'Risk Register', es: 'Registro de riesgos', fragment: ['risks', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'demand.coverage_ratio', 'finance.scenarios', 'finance.safety_monthly', 'finance.breakeven_monthly', 'finance.sensitivity'] },
   // v4 §2.7: the red-team view of the verdict sits right after the risk register.
-  { id: 'page_robust', n: 14, zh: '决策稳健性', en: 'Decision Robustness', es: 'Solidez de la decisión', fragment: ['value_modules.robustness', 'score.total', 'score.verdict', 'confidence.total'] },
-  { id: 'page_13', n: 15, zh: '签约核查与 90 天计划', en: 'Pre-lease Checklist & 90-day Plan', es: 'Lista previa al contrato y plan de 90 días', fragment: ['score.conditions', 'finance.inputs_missing', 'input'] },
-  { id: 'page_14', n: 16, zh: '方法与数据来源', en: 'Method & Sources', es: 'Método y fuentes', fragment: ['sources', 'meta', 'confidence', 'demand.cuisine_share_method', 'finance.method'] },
-  { id: 'page_15', n: 17, zh: '总结与建议', en: 'Summary', es: 'Conclusiones y recomendaciones', fragment: ['score', 'demand.coverage_ratio', 'demand.captured_monthly_usd', 'finance.breakeven_monthly', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'finance.max_rent_for_10pct_usd', 'finance.inputs_missing', 'risks', 'input'] },
+  { id: 'page_robust', n: pageNumber('page_robust'), zh: '决策稳健性', en: 'Decision Robustness', es: 'Solidez de la decisión', fragment: ['value_modules.robustness', 'score.total', 'score.verdict', 'confidence.total'] },
+  { id: 'page_13', n: pageNumber('page_13'), zh: '签约核查与 90 天计划', en: 'Pre-lease Checklist & 90-day Plan', es: 'Lista previa al contrato y plan de 90 días', fragment: ['score.conditions', 'finance.inputs_missing', 'input'] },
+  { id: 'page_14', n: pageNumber('page_14'), zh: '方法与数据来源', en: 'Method & Sources', es: 'Método y fuentes', fragment: ['sources', 'meta', 'confidence', 'demand.cuisine_share_method', 'finance.method'] },
+  { id: 'page_15', n: pageNumber('page_15'), zh: '总结与建议', en: 'Summary', es: 'Conclusiones y recomendaciones', fragment: ['score', 'demand.coverage_ratio', 'demand.captured_monthly_usd', 'finance.breakeven_monthly', 'finance.occupancy_cost_ratio', 'finance.rent_excluded', 'finance.max_rent_for_10pct_usd', 'finance.inputs_missing', 'risks', 'input'] },
 ];
 
 /** Occupancy-cost warning line (rent ÷ revenue) the conditions and summaries quote as "10%". */
@@ -64,6 +65,15 @@ export function ringLabel(m: ReportModel, id: string, lang: Locale): string {
   const r = m.trade_area.rings.find((x) => x.id === id);
   const minutes = r?.minutes ?? (id === 'walk10' ? 10 : Number(id.replace(/\D/g, '')) || 10);
   const walk = id === 'walk10';
+  // 审计 §3.3: a straight-line ring is named as one, never as a travel time.
+  if (r?.method === 'radius') {
+    const mi = r.radius_mi ?? (r.area_sq_mi > 0 ? Math.round(Math.sqrt(r.area_sq_mi / Math.PI) * 10) / 10 : null);
+    if (mi != null) {
+      if (lang === 'zh') return `直线 ${mi} 英里半径范围`;
+      if (lang === 'es') return `radio de ${mi} millas en línea recta`;
+      return `${mi}-mile straight-line radius`;
+    }
+  }
   if (lang === 'zh') return walk ? `步行 ${minutes} 分钟范围` : `开车 ${minutes} 分钟范围`;
   if (lang === 'es') return walk ? `área a ${minutes} minutos a pie` : `área a ${minutes} minutos en coche`;
   return walk ? `${minutes}-minute walk area` : `${minutes}-minute drive area`;
@@ -247,10 +257,83 @@ type Narrative = { title: string; body: string; refs: string[] };
  * Deterministic narrative for a page in the given language (default: the
  * model's own language). Numbers and citations are identical across languages.
  */
+/**
+ * 审计 §10 publishing gate: on a precheck edition (or when no verdict is issued)
+ * the pages that would otherwise assert a score, a revenue forecast, a rent
+ * ceiling or an alternative ranking get a narrative that says what is withheld
+ * and why — in plain words, with no number the evidence cannot carry.
+ */
+export function withheldNarrative(m: ReportModel, page: PageId, lang: Locale): Narrative | null {
+  const withheld = m.meta.tier === 'precheck' || m.score.verdict === 'INSUFFICIENT_DATA';
+  if (!withheld) return null;
+  const zh = lang === 'zh';
+  const es = lang === 'es';
+  const cuisine = zh ? m.input.cuisine_label_zh : es ? localizedField(m.input.cuisine_label_zh, m.input.cuisine_label_en, 'es') : m.input.cuisine_label_en;
+  const conds = m.score.conditions.map((c) => (zh ? c.text_zh : es ? localizedField(c.text_zh, c.text_en, 'es') : plainEn(c.text_en))).join(zh ? '；' : '; ') || (zh ? '无' : es ? 'ninguna' : 'none');
+  const why = zh
+    ? '竞品或地图数据源未完整获取，或关键输入缺失'
+    : es
+      ? 'faltan fuentes de competidores o de mapas, o entradas clave'
+      : 'competitor or map sources are incomplete, or key inputs are missing';
+  switch (page) {
+    case 'page_1':
+      return zh
+        ? { title: `${cuisine}：数据不足，暂不判定`, body: `本报告为预检版 [src:meta.tier]：${why}，因此不发布评分、营收预测与租金上限；各页只保留能核实的内容。`, refs: ['meta.tier'] }
+        : es
+          ? { title: `${cuisine}: datos insuficientes, sin veredicto`, body: `Edición preliminar [src:meta.tier]: ${why}; no se publica puntuación, previsión ni tope de alquiler. Cada página conserva solo lo verificado.`, refs: ['meta.tier'] }
+          : { title: `${cuisine}: not enough data to judge yet`, body: `This is a precheck edition [src:meta.tier]: ${why}, so no score, revenue forecast or rent ceiling is published; each page keeps what could be verified.`, refs: ['meta.tier'] };
+    case 'page_2':
+      return zh
+        ? { title: '数据不足，不予判定：先补齐来源，再谈结论', body: `判定 [src:score.verdict] 暂不发布：${why}。本页保留已核实的商圈事实与风险；签约前条件：${conds}。`, refs: ['score.verdict', 'score.conditions'] }
+        : es
+          ? { title: 'Datos insuficientes: primero completar las fuentes, luego concluir', body: `El veredicto [src:score.verdict] se retiene: ${why}. Esta página conserva los hechos verificados del área y los riesgos; condiciones previas al contrato: ${conds}.`, refs: ['score.verdict', 'score.conditions'] }
+          : { title: 'Not enough data: complete the sources before a conclusion', body: `The verdict [src:score.verdict] is withheld: ${why}. This page keeps the verified trade-area facts and risks; pre-lease conditions: ${conds}.`, refs: ['score.verdict', 'score.conditions'] };
+    case 'page_rent':
+      return zh
+        ? { title: '租金上限暂不发布', body: `营收情景还没有建立在已核实的竞品与产能数据上 [src:finance.rent_excluded]，租金上限不发布；补齐数据源并填写实际月租后重新生成。`, refs: ['finance.rent_excluded'] }
+        : es
+          ? { title: 'Tope de alquiler no publicado', body: `El escenario de ingresos aún no se apoya en datos verificados de competidores y capacidad [src:finance.rent_excluded]; el tope no se publica. Complete las fuentes, indique el alquiler real y vuelva a generar.`, refs: ['finance.rent_excluded'] }
+          : { title: 'Rent ceiling not published', body: `The revenue scenario does not yet rest on verified competitor and capacity data [src:finance.rent_excluded], so no ceiling is published; complete the sources, add the actual rent and regenerate.`, refs: ['finance.rent_excluded'] };
+    case 'page_8':
+      return zh
+        ? { title: '证据不足，不推荐替代菜系', body: `替代菜系排名 [src:score.alternatives] 在预检版不发布：${why}，排名会随数据变化。本页保留品类缺口的三项检验结果。`, refs: ['score.alternatives'] }
+        : es
+          ? { title: 'Evidencia insuficiente: no se recomiendan alternativas', body: `El ranking de cocinas alternativas [src:score.alternatives] no se publica en la edición preliminar: ${why}. La página conserva las tres pruebas del hueco de categoría.`, refs: ['score.alternatives'] }
+          : { title: 'Not enough evidence to recommend another cuisine', body: `The alternative ranking [src:score.alternatives] is not published on a precheck edition: ${why}. The page keeps the three category-gap tests.`, refs: ['score.alternatives'] };
+    case 'page_9':
+      return zh
+        ? { title: '需求捕获为估算值，未经验证', body: `本页的捕获需求 [src:demand.captured_monthly_usd] 是模型估算：${why}，不作为结论；超出竞品覆盖半径的范围已不计入。`, refs: ['demand.captured_monthly_usd'] }
+        : es
+          ? { title: 'La captura de demanda es una estimación sin verificar', body: `La demanda captada [src:demand.captured_monthly_usd] es una estimación del modelo: ${why}; no es una conclusión. Los anillos fuera del radio cubierto por los competidores no se cuentan.`, refs: ['demand.captured_monthly_usd'] }
+          : { title: 'Demand capture is an unverified estimate', body: `The captured demand [src:demand.captured_monthly_usd] is a model estimate: ${why}; it is not a conclusion. Rings beyond the radius the competitor sources covered are not counted.`, refs: ['demand.captured_monthly_usd'] };
+    case 'page_10':
+      return zh
+        ? { title: '财务情景为估算值，未经验证', body: `情景按门店产能封顶并以默认成本计算 [src:finance.inputs_missing]：${why}，营收与利润不作为结论；补齐租金、座位与客单价后重新生成。`, refs: ['finance.inputs_missing'] }
+        : es
+          ? { title: 'Los escenarios financieros son estimaciones sin verificar', body: `Los escenarios están limitados a la capacidad del local y usan costos por defecto [src:finance.inputs_missing]: ${why}; ingresos y beneficio no son conclusiones. Indique alquiler, asientos y ticket y vuelva a generar.`, refs: ['finance.inputs_missing'] }
+          : { title: 'Financial scenarios are unverified estimates', body: `Scenarios are capped at the store's capacity and use default costs [src:finance.inputs_missing]: ${why}; revenue and profit are not conclusions. Add the rent, seats and ticket and regenerate.`, refs: ['finance.inputs_missing'] };
+    case 'page_robust':
+      return zh
+        ? { title: '无判定可检验：先补齐数据', body: `结论 [src:score.verdict] 受数据完整度封顶，换权重与临界值在补齐来源前没有意义；本页保留压力测试的算法说明。`, refs: ['score.verdict'] }
+        : es
+          ? { title: 'No hay veredicto que poner a prueba: primero los datos', body: `El veredicto [src:score.verdict] está limitado por la completitud de datos; cambiar pesos o buscar puntos de cambio no tiene sentido hasta completar las fuentes.`, refs: ['score.verdict'] }
+          : { title: 'No verdict to stress-test yet: complete the data first', body: `The verdict [src:score.verdict] is capped by data completeness; re-weighting and flip points mean nothing until the sources are complete.`, refs: ['score.verdict'] };
+    case 'page_15':
+      return zh
+        ? { title: `${cuisine}：数据不足，不予判定`, body: `结论：${cuisine}在本址暂不判定 [src:score.verdict]——${why}。签约前必须做的事：${conds} [src:score.conditions]。下一步：补齐竞品与地图数据源、填写实际月租与座位数后重新生成；在此之前不要按任何租金上限或营收预测签约。`, refs: ['score.verdict', 'score.conditions'] }
+        : es
+          ? { title: `${cuisine}: datos insuficientes, sin veredicto`, body: `Conclusión: ${cuisine} en esta dirección queda sin veredicto [src:score.verdict]: ${why}. Lo que hay que hacer antes de firmar: ${conds} [src:score.conditions]. Siguiente paso: completar las fuentes, indicar alquiler y asientos reales y volver a generar; hasta entonces no firme sobre ningún tope ni previsión.`, refs: ['score.verdict', 'score.conditions'] }
+          : { title: `${cuisine}: not enough data, no verdict`, body: `Conclusion: ${cuisine} at this address gets no verdict [src:score.verdict]: ${why}. Must do before signing: ${conds} [src:score.conditions]. Next step: complete the competitor and map sources, add the actual rent and seats and regenerate; until then do not sign on any rent ceiling or forecast.`, refs: ['score.verdict', 'score.conditions'] };
+    default:
+      return null;
+  }
+}
+
 export function templateNarrative(m: ReportModel, page: PageId, lang: Locale = modelLocale(m)): Narrative {
-  if (lang === 'en') return templateEn(m, page);
-  if (lang === 'es') return templateEs(m, page);
-  return templateZh(m, page);
+  const w = withheldNarrative(m, page, lang);
+  const n = w ?? (lang === 'en' ? templateEn(m, page) : lang === 'es' ? templateEs(m, page) : templateZh(m, page));
+  // 审计 §7: cross-references are written against page ids; the printed number comes from the page order.
+  return { ...n, title: resolvePageRefs(n.title), body: resolvePageRefs(n.body) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -264,7 +347,8 @@ function facts(m: ReportModel) {
   const d10 = m.trade_area.rings[d10i];
   const ratio = d10?.chinese_hh_share != null && cb ? (d10.chinese_hh_share / cb).toFixed(1) : null;
   const seg = [...m.audience.segments].sort((a, b) => b.share - a.share)[0];
-  const weakest = [...m.score.dimensions].sort((a, b) => a.score - b.score)[0];
+  const scoredDims = m.score.dimensions.filter((d) => d.scored !== false);
+  const weakest = [...(scoredDims.length ? scoredDims : m.score.dimensions)].sort((a, b) => a.score - b.score)[0];
   const high = m.risks.filter((r) => r.prob === 'high');
   const top = m.score.alternatives.filter((a) => a.cuisine !== m.input.cuisine).slice(0, 3);
   const bandIdx = m.competitors.walk10_l1_l2_count === 0 ? 0 : m.competitors.walk10_l1_l2_count <= 3 ? 1 : m.competitors.walk10_l1_l2_count <= 8 ? 2 : m.competitors.walk10_l1_l2_count <= 15 ? 3 : 4;
@@ -327,7 +411,7 @@ function templateZh(m: ReportModel, page: PageId): Narrative {
     case 'page_3':
       return {
         title: `主商圈为${ringZh(m, pr)}，覆盖 ${fmtInt(p?.pop)} 位居民`,
-        body: `主商圈（客源主要来自的范围）为${ringZh(m, pr)} [src:trade_area.primary_ring]，常住人口 ${fmtInt(p?.pop)} [src:trade_area.rings.${pi}.pop]；${L.l1} ${m.competitors.l1.length} 家 [src:competitors.l1]，${L.l2} ${m.competitors.l2_count} 家 [src:competitors.l2_count]，${L.anchors}（超市、银行、学校等）${m.competitors.l4.length} 处 [src:competitors.l4]。${m.trade_area.isochrone_method === 'radius' ? '可达范围以直线半径近似 [src:trade_area.isochrone_method]。' : ''}`,
+        body: `主商圈（客源主要来自的范围）为${ringZh(m, pr)} [src:trade_area.primary_ring]，常住人口 ${fmtInt(p?.pop)} [src:trade_area.rings.${pi}.pop]；${L.l1} ${m.competitors.l1.length} 家 [src:competitors.l1]，${L.l2} ${m.competitors.l2_count} 家 [src:competitors.l2_count]，${L.anchors}（超市、银行、学校等）${m.competitors.anchors_known === false ? '未获取' : `${m.competitors.l4.length} 处`} [src:competitors.l4]。${m.trade_area.isochrone_method === 'radius' ? '可达范围以直线半径近似 [src:trade_area.isochrone_method]。' : ''}`,
         refs: ['trade_area.primary_ring', `trade_area.rings.${pi}.pop`, 'competitors.l1', 'competitors.l2_count', 'competitors.l4'],
       };
     case 'page_4':
@@ -545,7 +629,7 @@ function templateEn(m: ReportModel, page: PageId): Narrative {
     case 'page_3':
       return {
         title: `The primary trade area is the ${ringL(pr)}, home to ${fmtInt(p?.pop)} residents`,
-        body: `The primary trade area (where most guests come from) is the ${ringL(pr)} [src:trade_area.primary_ring] with ${fmtInt(p?.pop)} residents [src:trade_area.rings.${pi}.pop]; ${m.competitors.l1.length} ${L.l1} [src:competitors.l1], ${m.competitors.l2_count} ${L.l2} [src:competitors.l2_count] and ${m.competitors.l4.length} ${L.anchors} (grocers, banks, schools) [src:competitors.l4].${m.trade_area.isochrone_method === 'radius' ? ' Reach is approximated with straight-line radii [src:trade_area.isochrone_method].' : ''}`,
+        body: `The primary trade area (where most guests come from) is the ${ringL(pr)} [src:trade_area.primary_ring] with ${fmtInt(p?.pop)} residents [src:trade_area.rings.${pi}.pop]; ${m.competitors.l1.length} ${L.l1} [src:competitors.l1], ${m.competitors.l2_count} ${L.l2} [src:competitors.l2_count] and ${m.competitors.anchors_known === false ? `${L.anchors} not retrieved` : `${m.competitors.l4.length} ${L.anchors}`} (grocers, banks, schools) [src:competitors.l4].${m.trade_area.isochrone_method === 'radius' ? ' Reach is approximated with straight-line radii [src:trade_area.isochrone_method].' : ''}`,
         refs: ['trade_area.primary_ring', `trade_area.rings.${pi}.pop`, 'competitors.l1', 'competitors.l2_count', 'competitors.l4'],
       };
     case 'page_4':
@@ -757,7 +841,7 @@ function templateEs(m: ReportModel, page: PageId): Narrative {
     case 'page_3':
       return {
         title: `La zona principal es el ${ringL(pr)}, con ${fmtInt(p?.pop)} residentes`,
-        body: `La zona principal (de donde vienen la mayoría de los clientes) es el ${ringL(pr)} [src:trade_area.primary_ring], con ${fmtInt(p?.pop)} residentes [src:trade_area.rings.${pi}.pop]; ${m.competitors.l1.length} ${L.l1} [src:competitors.l1], ${m.competitors.l2_count} ${L.l2} [src:competitors.l2_count] y ${m.competitors.l4.length} ${L.anchors} (supermercados, bancos, escuelas) [src:competitors.l4].${m.trade_area.isochrone_method === 'radius' ? ' El alcance se aproxima con radios en línea recta [src:trade_area.isochrone_method].' : ''}`,
+        body: `La zona principal (de donde vienen la mayoría de los clientes) es el ${ringL(pr)} [src:trade_area.primary_ring], con ${fmtInt(p?.pop)} residentes [src:trade_area.rings.${pi}.pop]; ${m.competitors.l1.length} ${L.l1} [src:competitors.l1], ${m.competitors.l2_count} ${L.l2} [src:competitors.l2_count] y ${m.competitors.anchors_known === false ? `${L.anchors} no obtenidos` : `${m.competitors.l4.length} ${L.anchors}`} (supermercados, bancos, escuelas) [src:competitors.l4].${m.trade_area.isochrone_method === 'radius' ? ' El alcance se aproxima con radios en línea recta [src:trade_area.isochrone_method].' : ''}`,
         refs: ['trade_area.primary_ring', `trade_area.rings.${pi}.pop`, 'competitors.l1', 'competitors.l2_count', 'competitors.l4'],
       };
     case 'page_4':

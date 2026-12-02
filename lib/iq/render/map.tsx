@@ -171,15 +171,22 @@ export const TradeAreaMap = SvgTradeAreaMap;
 type LegendItem = { kind: 'dot' | 'swatch'; color: string; fill?: string; size: number; text: string; glyph?: string; glyphColor?: string };
 
 function legendItems(model: ReportModel, lang: Locale): LegendItem[] {
-  const M = strings(lang).map;
+  const S = strings(lang);
+  const M = S.map;
+  // 审计 §3.3: straight-line rings are named as radii in the legend, never as travel times.
+  const rings = model.trade_area.rings;
+  const allRadius = rings.length > 0 && rings.every((r) => r.method === 'radius');
+  const radiusOf = (r: (typeof rings)[number]) => r.radius_mi ?? (r.area_sq_mi > 0 ? Math.round(Math.sqrt(r.area_sq_mi / Math.PI) * 10) / 10 : null);
+  const walkText = allRadius ? S.withheld.ringWalkRadius.replace('{mi}', String(radiusOf(rings.find((r) => r.id === 'walk10') ?? rings[0]) ?? '')) : M.walk;
+  const drivesText = allRadius ? S.withheld.drivesRadius.replace('{radii}', rings.filter((r) => r.id !== 'walk10').map(radiusOf).filter((x) => x != null).join(' · ')) : M.drives;
   const l1n = Math.min(model.competitors.l1.length, L1_MARKER_CAP);
   const items: LegendItem[] = [
     { kind: 'dot', color: LAYER_COLOR.site, size: 12, text: M.site, glyph: 'S', glyphColor: PALETTE.navy }, // navy on coral ≥ 4.5:1
     { kind: 'dot', color: LAYER_COLOR.l1, size: 11, text: l1n > 0 ? fill(M.l1Numbered, { n: l1n }) : M.l1, glyph: '1' },
     { kind: 'dot', color: LAYER_COLOR.l2, size: 8, text: fill(M.l2, { n: model.competitors.counts.same_category }) },
     { kind: 'dot', color: LAYER_COLOR.l4, size: 8, text: fill(M.l4, { n: model.competitors.l4.length }) },
-    { kind: 'swatch', color: '#0B1220', fill: 'rgba(11,18,32,0.26)', size: 12, text: M.walk },
-    { kind: 'swatch', color: '#4A5A85', fill: 'rgba(11,18,32,0.10)', size: 12, text: M.drives },
+    { kind: 'swatch', color: '#0B1220', fill: 'rgba(11,18,32,0.26)', size: 12, text: walkText },
+    { kind: 'swatch', color: '#4A5A85', fill: 'rgba(11,18,32,0.10)', size: 12, text: drivesText },
   ];
   if (railStations(model).length) items.push({ kind: 'dot', color: LAYER_COLOR.rail, size: 6, text: M.rail });
   return items;

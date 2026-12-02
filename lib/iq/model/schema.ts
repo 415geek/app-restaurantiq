@@ -372,6 +372,8 @@ const reportModelShape = z.object({
     metro_sub_cuisine_total: nullableNum,
     /** Candidate pool radius (§3.1, max(3 mi, drive15)); L1/L2 are only searched inside it. */
     pool_radius_mi: z.number().optional(),
+    /** 审计 §2.4: false when every POI source failed — anchor counts are unknown, not zero. */
+    anchors_known: z.boolean().default(true),
     /** Nearest same-cuisine restaurant found *outside* the pool — "no L1" is a finding, not a gap. */
     l1_nearest_outside_pool: z.object({ name: z.string(), distance_mi: z.number() }).nullable().optional(),
     /** §4.2 Layer 3 brand anchors (city-wide, ≥ 500 reviews, top 5). Not competitors: excluded from every count. */
@@ -417,6 +419,10 @@ const reportModelShape = z.object({
       .default([]),
     coverage_ratio: nullableNum,
     by_ring: z.array(z.object({ ring: ringIdSchema, monthly_usd: z.number(), share: z.number() })),
+    /** 审计 §3.2: the radius the competitor sources actually covered; rings beyond it are not counted in captured demand. */
+    coverage_radius_mi: nullableNum.default(null),
+    /** Rings whose demand was left out because no competitor source covered them (listed, never silently dropped). */
+    excluded_rings: z.array(z.object({ ring: ringIdSchema, monthly_usd: z.number(), radius_mi: nullableNum })).default([]),
     cuisine_share: z.number(),
     cuisine_share_method: z.string(),
     huff: z.object({ alpha: z.number(), beta: z.number(), site_attractiveness: nullableNum, competitor_set: z.number() }),
@@ -445,8 +451,18 @@ const reportModelShape = z.object({
     rent_source: z.string(),
     /** True when no rent was provided: fixed_cost.total, break-even, safety line, vs_breakeven and coverage EXCLUDE rent. */
     rent_excluded: z.boolean().default(false),
-    /** Monthly rent that keeps rent ÷ captured demand ≤ 10 % — the ceiling to negotiate to; null when captured demand is unknown. */
+    /**
+     * 审计 §3.1 registry: THE rent ceiling — conservative scenario capped by captured
+     * demand × the archetype target ratio (finance.ts `rentCeilingSafe`). Identical to
+     * value_modules.rent_ceiling.safe; every page reads one of the two.
+     */
     max_rent_for_10pct_usd: nullableNum.default(null),
+    /** The target occupancy ratio the ceiling used (0.10, or 0.08 for bakery / beverage). */
+    rent_target_ratio: nullableNum.default(null),
+    /** 审计 §3.4: the demand-anchored scenarios hit the archetype's capacity cap (turns ≤ base × capacity_cap_multiple). */
+    capacity_bound: z.boolean().default(false),
+    /** 审计 §5.1: benchmark anomalies that call for a review of the inputs (e.g. operating margin far above the industry median). */
+    review_flags: z.array(z.string()).default([]),
     contribution_margin: nullableNum,
     variable_rate: nullableNum,
     breakeven_monthly: nullableNum,
@@ -499,8 +515,12 @@ const reportModelShape = z.object({
         weight: z.number(),
         weighted: z.number(),
         drivers: z.array(z.string()),
+        /** 审计 §10: false = the inputs were missing, the dimension is N/A and carries no weight in the total (never a neutral 50). */
+        scored: z.boolean().default(true),
       }),
     ),
+    /** Σ weight of the scored dimensions (0–100); the total is renormalised over it. */
+    scored_weight: z.number().default(100),
     conditions: z.array(z.object({ dimension: z.string(), text_zh: z.string(), text_en: z.string(), value: nullableNum })),
     alternatives: z.array(z.object({ cuisine: z.string(), label_zh: z.string(), label_en: z.string(), label_es: z.string().optional(), total: z.number(), verdict: z.string() })),
     user_cuisine_rank: z.number(),

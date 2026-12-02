@@ -101,6 +101,28 @@ export function dataNotesZh(m: ReportModel): string[] {
 }
 
 /** Precheck reasons in plain words; source-status reasons are already covered by dataNotes(). */
+/**
+ * 审计 §7 (page 17): engine notes carry script paths and API error codes for the
+ * operator. A customer page never shows them — the note is reduced to what it
+ * means for the reader, in product language.
+ */
+export function customerFacing(note: string, lang: Locale): string {
+  let t = note
+    .replace(/^\[\w+\]\s*/, '')
+    .replace(/[:：]\s*运行 scripts\/[^;；）)]*/g, '')
+    .replace(/\(([A-Z_]{5,})[^)]*\)/g, '')
+    .replace(/（([A-Z_]{5,})[^）]*）/g, '')
+    .replace(/[（(]PERMISSION_DENIED[^）)]*[）)]/g, '')
+    .replace(/\bD5 iq_poi 未加载/g, lang === 'zh' ? '餐饮门店底图未加载' : lang === 'es' ? 'la base de locales no está cargada' : 'the restaurant POI base is not loaded')
+    .replace(/\bD6 Google Places 调用失败/g, lang === 'zh' ? '地图平台门店数据未获取' : lang === 'es' ? 'los datos de locales del mapa no se obtuvieron' : 'map-platform place data was not retrieved')
+    .replace(/\bD\d+\s*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[：:]\s*(?=[；;。]|$)/g, '')
+    .trim();
+  t = t.replace(/^竞品守卫：/, '竞品数据异常：').replace(/^竞品源不可用：/, lang === 'zh' ? '竞品数据源不可用：' : lang === 'es' ? 'Fuentes de competidores no disponibles: ' : 'Competitor sources unavailable: ');
+  return plainText(t, lang);
+}
+
 export function precheckReasons(m: ReportModel, lang: Locale): string[] {
   const S = strings(lang);
   const out: string[] = [];
@@ -112,9 +134,14 @@ export function precheckReasons(m: ReportModel, lang: Locale): string[] {
       out.push(fill(S.precheck.completeness, { score: conf[1], threshold: conf[2] }));
       continue;
     }
-    out.push(plainText(t.replace(/^竞品守卫：/, '竞品数据异常：'), lang));
+    out.push(customerFacing(t, lang));
   }
   return [...new Set(out)];
+}
+
+/** 审计 §10 publishing gate: a precheck edition (or no verdict) withholds every number the evidence cannot carry. */
+export function isWithheld(m: ReportModel): boolean {
+  return m.meta.tier === 'precheck' || m.score.verdict === 'INSUFFICIENT_DATA';
 }
 
 /** @deprecated Chinese-only alias of precheckReasons(m, 'zh'). */

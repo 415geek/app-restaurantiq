@@ -26,6 +26,9 @@ const PLAIN_ZH: Array<[RegExp, string]> = [
   [/\bdrive5\b/g, '开车 5 分钟范围'],
   [/\bdrive10\b/g, '开车 10 分钟范围'],
   [/\bdrive15\b/g, '开车 15 分钟范围'],
+  // 审计 §3.6: the engine's "华裔" is a Chinese-speaking-household proxy; the reader sees the proxy, never an ethnicity.
+  [/华裔居民/g, '中文家庭推算人口'],
+  [/华裔人口/g, '中文家庭推算人口'],
   [/\bcoverage_ratio\s*=\s*/g, '需求覆盖率 = '],
   [/\bcoverage_ratio\b/g, '需求覆盖率'],
   [/\boccupancy_cost_ratio\b/g, '占用成本比'],
@@ -261,11 +264,11 @@ const ENGINE_PHRASES: Rule[] = [
   { re: /sqft × 对标 \$\/sf\/月/g, en: 'floor area × comp $$/sf/mo', es: 'superficie × comparables $$/sf/mes' },
   { re: /sqft × (\S+) 档位 \$(\S+)\/sf\/月/g, en: 'floor area × $1-tier $$$2/sf/mo', es: 'superficie × nivel $1 $$$2/sf/mes' },
   // ---- void reason / guard notes (engines/competitor.ts, pipeline.ts)
-  { re: /drive10 华裔居民 (\S+) ≥ (\S+)；密度为枢纽中位数的 (\S+)；L2 (\d+) 家/g, en: 'Chinese residents within a 10-minute drive $1 ≥ $2; density is $3 of the hub median; $4 other Chinese restaurants', es: 'Residentes chinos a 10 minutos en coche $1 ≥ $2; densidad del $3 de la mediana de los núcleos; $4 otros restaurantes chinos' },
+  { re: /drive10 华裔居民 (\S+) ≥ (\S+)；密度为枢纽中位数的 (\S+)；L2 (\d+) 家/g, en: 'Chinese-speaking residents (est.) within a 10-minute drive $1 ≥ $2; density is $3 of the hub median; $4 other Chinese restaurants', es: 'Residentes chinos a 10 minutos en coche $1 ≥ $2; densidad del $3 de la mediana de los núcleos; $4 otros restaurantes chinos' },
   {
     re: /未满足品类缺口三条件（只可写「该品类供给较少」）：华裔人口(达标|不足)、密度对标(缺失|达标|未低于 50%)、L2 (\d+) 家(?:（< (\d+)）)?/g,
-    en: (_m, pop, den, n, min) => `Fails the three category-gap conditions: Chinese population ${pop === '达标' ? 'meets the threshold' : 'below the threshold'}, density benchmark ${den === '缺失' ? 'missing' : den === '达标' ? 'met' : 'not below 50%'}, ${n} other Chinese restaurants${min ? ` (< ${min})` : ''}`,
-    es: (_m, pop, den, n, min) => `No cumple las tres condiciones de hueco de categoría: población china ${pop === '达标' ? 'alcanza el umbral' : 'por debajo del umbral'}, densidad de referencia ${den === '缺失' ? 'sin dato' : den === '达标' ? 'cumplida' : 'no inferior al 50%'}, ${n} otros restaurantes chinos${min ? ` (< ${min})` : ''}`,
+    en: (_m, pop, den, n, min) => `Fails the three category-gap conditions: Chinese-speaking-household population (est.) ${pop === '达标' ? 'meets the threshold' : 'below the threshold'}, density benchmark ${den === '缺失' ? 'missing' : den === '达标' ? 'met' : 'not below 50%'}, ${n} other Chinese restaurants${min ? ` (< ${min})` : ''}`,
+    es: (_m, pop, den, n, min) => `No cumple las tres condiciones de hueco de categoría: población de hogares de habla china (est.) ${pop === '达标' ? 'alcanza el umbral' : 'por debajo del umbral'}, densidad de referencia ${den === '缺失' ? 'sin dato' : den === '达标' ? 'cumplida' : 'no inferior al 50%'}, ${n} otros restaurantes chinos${min ? ` (< ${min})` : ''}`,
   },
   { re: /竞品抓取异常：metro 内该子菜系 POI (\d+) 家，但 drive10 内 L1\+L2 = 0/g, en: 'Competitor fetch anomaly: $1 same-cuisine places in the metro but 0 Chinese restaurants within a 10-minute drive', es: 'Anomalía en competidores: $1 locales de la misma cocina en el área metropolitana pero 0 restaurantes chinos a 10 minutos en coche' },
   { re: /POI 覆盖异常：drive10 内餐饮 POI (\d+) < (\d+)，而圈层人口 (\d+)/g, en: 'POI coverage anomaly: $1 food places within a 10-minute drive (< $2) for a population of $3', es: 'Anomalía de cobertura: $1 locales de comida a 10 minutos en coche (< $2) para una población de $3' },

@@ -11,6 +11,7 @@ import type { Locale } from '@/lib/i18n/locale';
 import { CONCEPT_CATEGORY_LABELS } from '../concept/labels';
 import type { RingId } from '../model/schema';
 import type { PageId } from '../narrative/templates';
+import { resolvePageRefsDeep } from '../narrative/page-numbers';
 import type { ConceptCategory } from '../params';
 
 export type Verdict = 'GO' | 'CONDITIONAL_GO' | 'NO_GO' | 'INSUFFICIENT_DATA';
@@ -23,7 +24,7 @@ export function fill(template: string, vars: Record<string, string | number>): s
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (vars[k] == null ? '' : String(vars[k])));
 }
 
-const EN = {
+const EN = resolvePageRefsDeep({
   na: 'n/a',
   notApplicable: 'n/a (county)',
   /** §4.6 (P1-d): printed in place of a block whose data is more than half missing, which collapses entirely. */
@@ -245,6 +246,33 @@ const EN = {
     valueFlipUp: 'captured demand of {value} / mo would lift it to {verdict}',
     valueFlipDown: 'captured demand below {value} / mo would drop it to {verdict}',
   },
+  withheld: {
+    tag: 'Not published',
+    score: 'Not published',
+    number: 'To be verified',
+    na: 'N/A',
+    title: 'Precheck edition: these figures are withheld until the data is complete',
+    lead: 'The verdict, the overall score, the rent ceiling, the revenue forecast and any alternative-cuisine ranking are not published on a precheck edition. What is shown is what could be verified; the rest is marked to be verified, never estimated into a conclusion.',
+    reasons: 'Why: {reasons}',
+    needs: 'To publish: {items}',
+    needRent: 'the monthly rent',
+    needSources: 'the competitor and map sources',
+    needConcept: 'a confirmed concept',
+    estimate: 'Estimate · not verified · not a conclusion',
+    alts: 'Not enough evidence to rank other cuisines: no alternative is recommended on a precheck edition.',
+    rent: 'The rent ceiling is not published until the revenue scenario rests on verified competitor and capacity data.',
+    scoredWeight: 'Scored weight {sw} / 100 · N/A dimensions carry no weight',
+    capacityBound: 'Scenarios are capped at the store’s capacity (turns ≤ archetype base × {cap}); market demand above that is not store revenue.',
+    reviewMargin: 'Review: the base-scenario operating margin is above the industry median range; check the cost inputs before relying on it.',
+    excludedRings: 'Not counted: {rings} ({usd} / mo) — beyond the {radius}-mile radius the competitor sources covered.',
+    anchorsUnknown: 'not retrieved',
+    ringRadius: '{mi}-mile straight-line radius (not drive time)',
+    ringRadiusShort: '{mi} mi radius',
+    ringWalkRadius: '{mi}-mile straight-line radius (not walk time)',
+    captionRadius: 'Primary trade area: {ring} · rings are straight-line radii of {radii} miles (not travel times) · {l1} same-cuisine competitors · {l4} Chinese-community anchors · see page 3',
+    methodSubRadius: 'Straight-line radii {radii} miles · not travel times',
+    drivesRadius: '{radii}-mile radii (straight-line)',
+  },
   p3: {
     primary: 'Primary trade area (main source of guests)',
     primarySub: '{area} sq mi · {bg} census block groups',
@@ -265,7 +293,7 @@ const EN = {
       hh: 'Households',
       income: 'Median HH income',
       chinese_share: 'Chinese-speaking HH',
-      chinese_pop: 'Chinese population',
+      chinese_pop: 'Chinese-speaking-household population (est.)',
       jobs: 'Daytime jobs',
       spend: 'Restaurant spend / yr',
       chinese_spend: 'Chinese-food spend / yr',
@@ -284,7 +312,7 @@ const EN = {
     segments: 'Four segments',
     /** P1-i: the ONE denominator behind both the share and the index on this page. */
     indexBasis:
-      'Share = the segment’s share of the households in the primary trade area (the four segments add up to 100%). Index = that same share ÷ the same segment’s share of the county, × 100 — so 100 means exactly the county average and 120 means 20% over-represented. Both numbers use the same denominator; “n/a” means the county figure was not available.',
+      'Model weight = the share of the primary trade area’s households the model assigns to the segment from the Chinese-speaking-household, age and income tables (the four weights add up to 100%); it is a modelling weight, not a measured population share, and segments can overlap in reality. Index = that same share ÷ the same segment’s share of the county, × 100 — so 100 means exactly the county average and 120 means 20% over-represented. Both numbers use the same denominator; “n/a” means the county figure was not available.',
     /** §4.3: four dayparts from the concept’s own taxonomy table, not a full-service lunch/dinner pair. */
     dayparts: 'Across the day',
     daypartCol: 'Daypart',
@@ -322,7 +350,7 @@ const EN = {
     walk10Note: 'Same-cuisine + other Chinese; drives the cluster score',
     perResidents: 'Chinese restaurants per 10k residents',
     perResidentsNote: 'Chinese restaurants ÷ primary-area population',
-    perChinese: 'Chinese restaurants per 10k Chinese residents',
+    perChinese: 'Chinese restaurants per 10k Chinese-speaking residents (est.)',
     perChineseNote: 'Used by the category-gap test, page 8',
     hhi: 'Concentration',
     hhiNote: 'Share held by a few places; nearer 1 = more concentrated',
@@ -390,10 +418,10 @@ const EN = {
   },
   p8: {
     density: 'Store density vs Chinese-hub median',
-    densityNote: 'Chinese restaurants per 10k Chinese residents here ÷ hub median = {ratio}; {n} same-cuisine places in the whole metro.',
+    densityNote: 'Chinese restaurants per 10k Chinese-speaking residents (est.) here ÷ hub median = {ratio}; {n} same-cuisine places in the whole metro.',
     gap: 'Three category-gap tests',
-    condPop: 'Chinese population meets the threshold',
-    condDensity: 'Restaurants per 10k Chinese residents below the hub median',
+    condPop: 'Chinese-speaking-household population (est.) meets the threshold',
+    condDensity: 'Restaurants per 10k Chinese-speaking residents below the hub median',
     condL2: 'Enough other Chinese restaurants',
     conclusion: 'Conclusion:',
     isVoid: 'Category gap (clearly too few of these places)',
@@ -468,7 +496,7 @@ const EN = {
     turns: 'Turns / day',
     dineIn: 'Dine-in / day',
     deliveryOrders: 'Delivery / day',
-    orders: 'Orders / day',
+    orders: 'Covers + delivery orders / day',
     ticketCol: 'Ticket in / delivery',
     revenue: 'Monthly revenue',
     vsBreakeven: 'vs break-even',
@@ -588,6 +616,8 @@ const EN = {
     weakestNone: '.',
     topRisk: ' Biggest risk: {risk}.',
     bestAlt: ' If you keep this address, {alt} fits better ({score}, {verdict}).',
+    conclusionWithheld: '{cuisine} at this address: no verdict is issued. The evidence cannot carry a score, a revenue forecast or a rent ceiling yet ({reasons}). The pages that follow show what was verified; every withheld number is marked, not estimated.',
+    step2Withheld: 'Rent: do not negotiate on a ceiling yet — the figure is withheld until the competitor and map sources are complete; add the actual monthly rent and regenerate',
     mustDo: 'Must do before signing',
     fillInputs: 'Add missing inputs',
     seePage13: '(see page 13)',
@@ -616,7 +646,7 @@ const EN = {
     capturedMo: 'Captured / mo',
     safety: 'Safety {v}',
     segmentsAria: 'Segment share and index',
-    share: 'Share',
+    share: 'Model weight',
     index: 'Index (100 = national)',
     stores: '{n} places',
     clusterAria: 'Cluster curve',
@@ -656,11 +686,11 @@ const EN = {
     attribution: 'travel-time areas Mapbox · places Overture / Google',
     radiusApprox: '(straight-line approx.)',
   },
-};
+});
 
 export type ReportStrings = typeof EN;
 
-const ZH: ReportStrings = {
+const ZH: ReportStrings = resolvePageRefsDeep({
   na: '未获取',
   notApplicable: '不适用',
   sparse: '这张表有一半以上的数据未获取，本页不再单列；缺了哪些数据源见第 14 页「数据说明」。',
@@ -714,7 +744,7 @@ const ZH: ReportStrings = {
   sourceStatus: { partial: '部分', failed: '未获取' },
   source: {
     D1: { short: '地址定位', content: '地址核对与所在的人口普查小区', org: '美国人口普查局（Census Geocoder）', license: '公共领域，可自由使用' },
-    D2: { short: '人口普查', content: '常住人口、户数、收入、华裔与中文家庭占比、年龄、家庭结构', org: '美国人口普查局 ACS 2023 五年数据', license: '公共领域，可自由使用' },
+    D2: { short: '人口普查', content: '常住人口、户数、收入、中文家庭占比（在家说中文的家庭，非族裔）、年龄、家庭结构', org: '美国人口普查局 ACS 2023 五年数据', license: '公共领域，可自由使用' },
     D3: { short: '就业点数据', content: '各地块的日间工作岗位数（午市客源）', org: '美国人口普查局 LEHD LODES', license: '公共领域，可自由使用' },
     D4: { short: '可达范围', content: '步行 10 分钟、开车 5 / 10 / 15 分钟可达范围（等时圈）', org: 'Mapbox 路网', license: 'Mapbox 服务条款' },
     D5: { short: '餐饮门店底图', content: '周边餐饮门店名单与菜系（竞品底图）', org: 'Overture Maps 开放地图数据', license: 'CDLA-Permissive-2.0 开放许可' },
@@ -879,6 +909,33 @@ const ZH: ReportStrings = {
     valueFlipUp: '说清了什么会改变结论：月捕获需求达到 {value} 才升为「{verdict}」',
     valueFlipDown: '说清了什么会改变结论：月捕获需求低于 {value} 就降为「{verdict}」',
   },
+  withheld: {
+    tag: '未发布',
+    score: '暂不发布',
+    number: '待核实',
+    na: '未评估',
+    title: '预检版：以下数字在数据补齐前不发布',
+    lead: '预检版不发布判定、综合评分、租金上限、营收预测与替代菜系排名。页面只保留能核实的事实，其余标为待核实，不会用估算冒充结论。',
+    reasons: '原因：{reasons}',
+    needs: '补齐后重新生成即可发布：{items}',
+    needRent: '月租',
+    needSources: '竞品与地图数据源',
+    needConcept: '确认的经营业态',
+    estimate: '估算值 · 未经验证 · 不作为结论',
+    alts: '证据不足，无法给其他菜系排名：预检版不推荐替代菜系。',
+    rent: '租金上限在营收情景建立在已核实的竞品与产能数据之前不发布。',
+    scoredWeight: '已评估权重 {sw} / 100 · 未评估维度不计权重',
+    capacityBound: '情景已按门店产能封顶（翻台 ≤ 原型基准 × {cap}）；超出产能的市场需求不是门店营收。',
+    reviewMargin: '复核提示：基准情景经营利润率高于行业中位区间，依赖该数字前请先核对成本输入。',
+    excludedRings: '未计入：{rings}（{usd} / 月）——超出竞品数据源覆盖的 {radius} 英里半径。',
+    anchorsUnknown: '未获取',
+    ringRadius: '直线 {mi} 英里半径（非实际车程）',
+    ringRadiusShort: '{mi} 英里半径',
+    ringWalkRadius: '直线 {mi} 英里半径（非实际步行时间）',
+    captionRadius: '主商圈 {ring} · 图中各圈为直线半径 {radii} 英里（非实际步行/车程）· 同菜系竞品 {l1} 家 · 华人客流聚集点 {l4} 处 · 详见第 3 页',
+    methodSubRadius: '直线半径 {radii} 英里 · 非实际通行时间',
+    drivesRadius: '直线 {radii} 英里半径',
+  },
   p3: {
     primary: '主商圈（客源主要来自的范围）',
     primarySub: '面积 {area} 平方英里 · 覆盖 {bg} 个人口普查小区',
@@ -899,7 +956,7 @@ const ZH: ReportStrings = {
       hh: '户数',
       income: '家庭收入中位',
       chinese_share: '中文家庭占比',
-      chinese_pop: '华裔人口',
+      chinese_pop: '中文家庭推算人口（估算）',
       jobs: '白天上班岗位',
       spend: '年餐饮支出',
       chinese_spend: '年中餐支出',
@@ -917,7 +974,7 @@ const ZH: ReportStrings = {
   p5: {
     segments: '四类客群 · Segments',
     indexBasis:
-      '占比 = 该客群占主商圈家庭数的比例（四类合计 100%）；指数 = 同一个占比 ÷ 该客群在全县的占比 × 100，100 表示与全县持平，120 表示高出全县两成。两个数字用同一个分母；县级数据缺失时指数写「未获取」。',
+      '模型权重 = 模型按中文家庭占比、年龄与收入表分配给该客群的主商圈家庭份额（四类合计 100%）；这是建模权重，不是实测的人口占比，现实中各类客群可能重叠。指数 = 同一个占比 ÷ 该客群在全县的占比 × 100，100 表示与全县持平，120 表示高出全县两成。两个数字用同一个分母；县级数据缺失时指数写「未获取」。',
     dayparts: '全天时段 · Dayparts',
     daypartCol: '时段 · Daypart',
     daypartShare: '占比 · Share',
@@ -953,7 +1010,7 @@ const ZH: ReportStrings = {
     walk10Note: '同菜系 + 其他中餐，用于算集聚分',
     perResidents: '每万居民的中餐店数',
     perResidentsNote: '中餐店 ÷ 主商圈人口',
-    perChinese: '每万华裔的中餐店数',
+    perChinese: '每万中文家庭推算人口的中餐店数（估算）',
     perChineseNote: '用于品类缺口检验，见第 8 页',
     hhi: '集中度',
     hhiNote: '少数几家店占多大份额（按评论数），越接近 1 越集中',
@@ -1020,10 +1077,10 @@ const ZH: ReportStrings = {
   },
   p8: {
     density: '门店密度 vs 华人聚居区中位 · Density',
-    densityNote: '本址每万华裔的中餐店数 ÷ 华人聚居区中位 = {ratio}；整个都会区同菜系门店 {n} 家。',
+    densityNote: '本址每万中文家庭推算人口的中餐店数 ÷ 华人聚居区中位 = {ratio}；整个都会区同菜系门店 {n} 家。',
     gap: '品类缺口三条件 · Gap test',
-    condPop: '华裔人口达到门槛',
-    condDensity: '每万华裔的中餐店数低于华人聚居区的中位',
+    condPop: '中文家庭推算人口达到门槛（估算）',
+    condDensity: '每万中文家庭推算人口的中餐店数低于华人聚居区的中位',
     condL2: '其他中餐店数量足够',
     conclusion: '结论：',
     isVoid: '品类空白（这类店明显不够）',
@@ -1098,7 +1155,7 @@ const ZH: ReportStrings = {
     turns: '翻台 / 天',
     dineIn: '堂食 / 天',
     deliveryOrders: '外卖单 / 天',
-    orders: '总单 / 天',
+    orders: '堂食人次 + 外卖单 / 天',
     ticketCol: '客单 堂食 / 外卖',
     revenue: '月营收',
     vsBreakeven: 'vs 保本',
@@ -1215,6 +1272,8 @@ const ZH: ReportStrings = {
     weakestNone: '。',
     topRisk: '最要紧的风险：{risk}。',
     bestAlt: '如果坚持这个地址，更适合做{alt}（{score} 分，{verdict}）。',
+    conclusionWithheld: '{cuisine}在这个地址：不予判定。现有证据还撑不起评分、营收预测和租金上限（{reasons}）。后面各页只保留能核实的内容，未发布的数字一律标注，不做估算。',
+    step2Withheld: '租金：先不要按任何上限谈判——竞品与地图数据源补齐前该数字不发布；请填写实际月租后重新生成',
     mustDo: '签约前必须做的事 · Must do before signing',
     fillInputs: '补齐缺失输入',
     seePage13: '（见第 13 页）',
@@ -1243,7 +1302,7 @@ const ZH: ReportStrings = {
     capturedMo: '捕获需求 / mo',
     safety: '安全线 {v}',
     segmentsAria: '客群份额与指数',
-    share: '份额 · Share',
+    share: '模型权重 · Weight',
     index: '指数 · Index (100 = 全国)',
     stores: '{n} 家',
     clusterAria: '集聚曲线',
@@ -1260,7 +1319,7 @@ const ZH: ReportStrings = {
     breaks: '击穿保本',
     breakevenLine: '保本线 {v}',
     scoreAria: '{n} 分',
-    densitySite: '本址 / 万华裔',
+    densitySite: '本址 / 万中文家庭推算人口',
     densityHub: '华人枢纽中位',
     riskAria: '风险矩阵',
     probRow: '概率 {l}',
@@ -1283,9 +1342,9 @@ const ZH: ReportStrings = {
     attribution: '等时圈 Mapbox · POI Overture / Google',
     radiusApprox: '（直线半径近似）',
   },
-};
+});
 
-const ES: ReportStrings = {
+const ES: ReportStrings = resolvePageRefsDeep({
   na: 'n/d',
   notApplicable: 'n/d (condado)',
   sparse: 'Más de la mitad de esta tabla no se pudo obtener, así que no se imprime; las fuentes que faltan figuran en «Notas de datos», página 14.',
@@ -1504,6 +1563,33 @@ const ES: ReportStrings = {
     valueFlipUp: 'lo cambiaría una demanda captada de {value} / mes ({verdict})',
     valueFlipDown: 'lo cambiaría una demanda captada bajo {value} / mes ({verdict})',
   },
+  withheld: {
+    tag: 'No publicado',
+    score: 'No publicado',
+    number: 'Por verificar',
+    na: 'N/D',
+    title: 'Edición preliminar: estas cifras no se publican hasta completar los datos',
+    lead: 'Una edición preliminar no publica el veredicto, la puntuación global, el tope de alquiler, la previsión de ingresos ni el ranking de cocinas alternativas. Se muestra lo que pudo verificarse; el resto queda por verificar, nunca estimado como conclusión.',
+    reasons: 'Motivo: {reasons}',
+    needs: 'Para publicar: {items}',
+    needRent: 'el alquiler mensual',
+    needSources: 'las fuentes de competidores y mapas',
+    needConcept: 'un concepto confirmado',
+    estimate: 'Estimación · sin verificar · no es una conclusión',
+    alts: 'Sin evidencia suficiente para clasificar otras cocinas: una edición preliminar no recomienda alternativas.',
+    rent: 'El tope de alquiler no se publica hasta que el escenario de ingresos se apoye en datos verificados de competidores y capacidad.',
+    scoredWeight: 'Peso evaluado {sw} / 100 · las dimensiones N/D no pesan',
+    capacityBound: 'Los escenarios están limitados a la capacidad del local (rotaciones ≤ base del arquetipo × {cap}); la demanda del mercado por encima no son ingresos del local.',
+    reviewMargin: 'Revisión: el margen operativo del escenario base supera el rango de la mediana del sector; comprueba los costos antes de apoyarte en él.',
+    excludedRings: 'No contado: {rings} ({usd} / mes), fuera del radio de {radius} millas que cubrieron las fuentes de competidores.',
+    anchorsUnknown: 'no obtenido',
+    ringRadius: 'radio de {mi} millas en línea recta (no tiempo en coche)',
+    ringRadiusShort: 'radio {mi} mi',
+    ringWalkRadius: 'radio de {mi} millas en línea recta (no tiempo a pie)',
+    captionRadius: 'Zona principal: {ring} · los anillos son radios en línea recta de {radii} millas (no tiempos de viaje) · {l1} competidores de la misma cocina · {l4} puntos de referencia · ver página 3',
+    methodSubRadius: 'Radios en línea recta de {radii} millas · no tiempos de viaje',
+    drivesRadius: 'radios de {radii} millas (línea recta)',
+  },
   p3: {
     primary: 'Zona principal (origen de los clientes)',
     primarySub: '{area} mi² · {bg} grupos censales',
@@ -1524,7 +1610,7 @@ const ES: ReportStrings = {
       hh: 'Hogares',
       income: 'Ingreso mediano del hogar',
       chinese_share: 'Hogares de habla china',
-      chinese_pop: 'Población china',
+      chinese_pop: 'Población de hogares de habla china (est.)',
       jobs: 'Empleos diurnos',
       spend: 'Gasto en restaurantes / año',
       chinese_spend: 'Gasto en comida china / año',
@@ -1579,7 +1665,7 @@ const ES: ReportStrings = {
     walk10Note: 'Misma cocina + otros chinos; base de la aglomeración',
     perResidents: 'Restaurantes chinos por 10 000 residentes',
     perResidentsNote: 'Restaurantes chinos ÷ población de la zona principal',
-    perChinese: 'Restaurantes chinos por 10 000 residentes chinos',
+    perChinese: 'Restaurantes chinos por 10 000 residentes de habla china (est.)',
     perChineseNote: 'Usado en la prueba de hueco de categoría, página 8',
     hhi: 'Concentración',
     hhiNote: 'Cuota de unos pocos locales; cerca de 1 = más concentrado',
@@ -1646,10 +1732,10 @@ const ES: ReportStrings = {
   },
   p8: {
     density: 'Densidad de locales vs mediana de núcleos chinos',
-    densityNote: 'Restaurantes chinos por 10 000 residentes chinos aquí ÷ mediana de núcleos = {ratio}; {n} locales de la misma cocina en toda el área metropolitana.',
+    densityNote: 'Restaurantes chinos por 10 000 residentes de habla china (est.) aquí ÷ mediana de núcleos = {ratio}; {n} locales de la misma cocina en toda el área metropolitana.',
     gap: 'Tres pruebas de hueco de categoría',
     condPop: 'La población china alcanza el umbral',
-    condDensity: 'Restaurantes por 10 000 residentes chinos por debajo de la mediana de núcleos',
+    condDensity: 'Restaurantes por 10 000 residentes de habla china por debajo de la mediana de núcleos',
     condL2: 'Suficientes otros restaurantes chinos',
     conclusion: 'Conclusión:',
     isVoid: 'Hueco de categoría (claramente faltan locales así)',
@@ -1724,7 +1810,7 @@ const ES: ReportStrings = {
     turns: 'Rotaciones / día',
     dineIn: 'Sala / día',
     deliveryOrders: 'Delivery / día',
-    orders: 'Pedidos / día',
+    orders: 'Comensales + pedidos a domicilio / día',
     ticketCol: 'Ticket sala / delivery',
     revenue: 'Ingresos mensuales',
     vsBreakeven: 'vs equilibrio',
@@ -1841,6 +1927,8 @@ const ES: ReportStrings = {
     weakestNone: '.',
     topRisk: ' Riesgo principal: {risk}.',
     bestAlt: ' Si mantiene esta dirección, {alt} encaja mejor ({score}, {verdict}).',
+    conclusionWithheld: '{cuisine} en esta dirección: no se emite veredicto. La evidencia aún no sostiene una puntuación, una previsión de ingresos ni un tope de alquiler ({reasons}). Las páginas siguientes muestran lo verificado; cada cifra retenida está marcada, no estimada.',
+    step2Withheld: 'Alquiler: no negocie todavía sobre ningún tope; la cifra se retiene hasta completar las fuentes de competidores y mapas; indique el alquiler real y vuelva a generar',
     mustDo: 'Imprescindible antes de firmar',
     fillInputs: 'Añadir los datos que faltan',
     seePage13: '(vea la página 13)',
@@ -1909,8 +1997,9 @@ const ES: ReportStrings = {
     attribution: 'áreas por tiempo de viaje Mapbox · lugares Overture / Google',
     radiusApprox: '(aprox. en línea recta)',
   },
-};
+});
 
+// 审计 §7: every "see page N" in EN / ZH / ES resolves through the page order at load, so inserted pages never leave a stale number.
 export const REPORT_STRINGS: Record<Locale, ReportStrings> = { en: EN, zh: ZH, es: ES };
 
 export function strings(lang: Locale): ReportStrings {
@@ -1958,7 +2047,7 @@ const CONCEPT_OVERRIDES: Record<Locale, Record<string, Record<string, string>>> 
       noData: 'Direct competitors: {na} (competitor sources not available)',
       bandNote: 'Where the band comes from: {method}{onlyBreakeven}. Demand share = the share of nearby {category} spend the demand-split model assigns to that place.',
     },
-    p8: { condL2: 'Enough other {category} places', densityNote: 'Direct competitors per 10k Chinese residents here ÷ hub median = {ratio}; {n} same-type places in the whole metro.' },
+    p8: { condL2: 'Enough other {category} places', densityNote: 'Direct competitors per 10k Chinese-speaking residents (est.) here ÷ hub median = {ratio}; {n} same-type places in the whole metro.' },
     p9: { xref: 'Demand-split model = nearby residents’ {category} spend shared out by each place’s attractiveness and distance. Break-even and safety line: page 10; category share method: page 14.' },
     map: { alt: 'Trade-area map: travel-time areas, direct competitors, other {category} places, traffic anchors', l1: 'Direct competitors', l1Numbered: 'Direct competitors 1–{n} (numbered as on page 7)', l2: 'Other {category} ({n})' },
   },
@@ -1983,7 +2072,7 @@ const CONCEPT_OVERRIDES: Record<Locale, Record<string, Record<string, string>>> 
       noData: '同品类直接竞品：{na}（竞品数据源未获取）',
       bandNote: '营收区间怎么来的：{method}{onlyBreakeven}。分流比例 = 需求分流模型算出的该店在周边「{category}」消费中占的份额。',
     },
-    p8: { condL2: '同类目其他业态数量足够', densityNote: '本址每万华裔的直接竞品数 ÷ 华人聚居区中位 = {ratio}；整个都会区同业态门店 {n} 家。' },
+    p8: { condL2: '同类目其他业态数量足够', densityNote: '本址每万中文家庭推算人口的直接竞品数 ÷ 华人聚居区中位 = {ratio}；整个都会区同业态门店 {n} 家。' },
     p9: { xref: '需求分流模型 = 把周边居民的「{category}」消费按各店的吸引力和距离远近分摊。保本线与安全线见第 10 页；品类份额怎么算见第 14 页。' },
     map: { alt: '商圈地图：等时圈、同品类直接竞品、同类目其他业态、客流锚点', l1: '同品类直接竞品', l1Numbered: '同品类直接竞品 1–{n}（编号同第 7 页）', l2: '同类目其他业态（{n}）' },
   },
@@ -2008,7 +2097,7 @@ const CONCEPT_OVERRIDES: Record<Locale, Record<string, Record<string, string>>> 
       noData: 'Competidores directos: {na} (fuentes de competidores no disponibles)',
       bandNote: 'De dónde sale el rango: {method}{onlyBreakeven}. Cuota de demanda = parte del gasto cercano en {category} que el modelo de reparto asigna a ese local.',
     },
-    p8: { condL2: 'Suficientes otros locales de {category}', densityNote: 'Competidores directos por 10 000 residentes chinos aquí ÷ mediana de núcleos = {ratio}; {n} locales del mismo tipo en toda el área metropolitana.' },
+    p8: { condL2: 'Suficientes otros locales de {category}', densityNote: 'Competidores directos por 10 000 residentes de habla china (est.), antes residentes chinos aquí ÷ mediana de núcleos = {ratio}; {n} locales del mismo tipo en toda el área metropolitana.' },
     p9: { xref: 'Modelo de reparto de demanda = el gasto en {category} de los residentes cercanos repartido según el atractivo y la distancia de cada local. Punto de equilibrio y línea de seguridad: página 10; método de la cuota de categoría: página 14.' },
     map: { alt: 'Mapa del área comercial: áreas por tiempo de viaje, competidores directos, otros locales de {category}, anclas de tráfico', l1: 'Competidores directos', l1Numbered: 'Competidores directos 1–{n} (numerados como en la página 7)', l2: 'Otros de {category} ({n})' },
   },

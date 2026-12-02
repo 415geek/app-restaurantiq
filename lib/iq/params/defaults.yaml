@@ -78,6 +78,8 @@ finance:
   safety_multiplier: 1.28
   occupancy_cost_bands: [[0, 0.08, 90], [0.08, 0.10, 70], [0.10, 0.12, 50], [0.12, 1, 25]]
   days_open_per_month: 30
+  capacity_cap_multiple: 1.5        # 审计 §3.4：无座位/面积输入时，按需求标定的翻台不得超过原型基准 × 1.5（需求再大也受门店产能约束）
+  operating_margin_review_max: 0.25 # 审计 §5.1：基准情景经营利润率超过此值触发复核（NRA 2024 全服务餐厅税前利润中位 2.8%）
   cc_fees_pct: 0.025
   delivery_blended_pct: 0.07
 score:

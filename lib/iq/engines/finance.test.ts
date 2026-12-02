@@ -48,9 +48,10 @@ test('rent given: the numbers are exactly what the fixed-cost identity says (no 
   const fc = f.fixed_cost;
   assert.equal(fc.total, fc.rent! + fc.labor! + fc.utilities! + fc.insurance! + fc.pos! + fc.marketing! + fc.misc!);
   assert.equal(f.breakeven_monthly, Math.round(fc.total! / f.contribution_margin!));
-  assert.equal(f.max_rent_for_10pct_usd, null, 'no captured demand → no ceiling');
+  // 审计 §3.1: the ceiling is the conservative scenario × target ratio (capped by captured demand when known)
+  assert.equal(f.max_rent_for_10pct_usd, Math.round(f.scenarios[0].monthly_revenue * 0.1), 'registry ceiling = pessimistic × 10 %');
   const g = computeFinance({ ...millbrae, captured_monthly_usd: 160_000 });
-  assert.equal(g.max_rent_for_10pct_usd, 16_000, 'ceiling is exposed even when rent is given');
+  assert.equal(g.max_rent_for_10pct_usd, Math.round(Math.min(g.scenarios[0].monthly_revenue, 160_000) * 0.1), 'ceiling is exposed even when rent is given, capped by the conservative scenario');
 });
 
 test('rent not provided: nothing is invented — rent null, ex-rent economics flagged, no occupancy, plug-in sensitivity row', () => {
@@ -69,7 +70,7 @@ test('rent not provided: nothing is invented — rent null, ex-rent economics fl
   assert.equal(f.safety_monthly, Math.round(f.breakeven_monthly! * 1.28));
   for (const s of f.scenarios) assert.equal(s.vs_breakeven, Math.round((s.monthly_revenue / f.breakeven_monthly!) * 1000) / 1000);
   assert.equal(f.occupancy_cost_ratio, null);
-  assert.equal(f.max_rent_for_10pct_usd, null);
+  assert.equal(f.max_rent_for_10pct_usd, Math.round(f.scenarios[0].monthly_revenue * 0.1));
   // sensitivity: the +10 % rent row is replaced by "each +$1,000 of rent"
   assert.equal(f.sensitivity.length, 4);
   assert.ok(!f.sensitivity.some((s) => s.id === 'rent_plus_10'));
@@ -86,7 +87,8 @@ test('rent not provided: nothing is invented — rent null, ex-rent economics fl
 test('rent not provided + captured demand: occupancy stays null, the 10 % ceiling is exposed, payback is hidden', () => {
   const f = computeFinance({ ...millbrae, rent_usd: null, captured_monthly_usd: 160_000, capex_usd: 300_000 });
   assert.equal(f.occupancy_cost_ratio, null);
-  assert.equal(f.max_rent_for_10pct_usd, 16_000);
+  // 审计 §3.1: captured demand (160,000) exceeds the conservative capacity scenario, so the ceiling rests on the scenario
+  assert.equal(f.max_rent_for_10pct_usd, Math.round(Math.min(f.scenarios[0].monthly_revenue, 160_000) * 0.1));
   assert.equal(rentForOccupancyTarget(160_000), 16_000);
   assert.equal(f.payback_months, null, 'profit without rent is not a payback');
   assert.ok(f.inputs_missing.includes('payback(租金未提供 → 回收期隐藏)'));

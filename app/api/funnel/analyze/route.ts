@@ -44,6 +44,13 @@ const WEB_RESEARCH_GRACE_MS = 5_000;
  */
 const FREE_CORE_BUDGET_MS = 75_000;
 
+/** The free page's headline when the deterministic core issues no verdict (INSUFFICIENT_DATA): facts only, never a tier. */
+const NO_VERDICT_COPY: Record<Locale, { headline: string; subheadline: string }> = {
+  en: { headline: 'Not enough data to judge this address yet', subheadline: 'Key sources are missing or failed validation, so no score, forecast or rent ceiling is issued. Add the details we ask for and the report will be re-run.' },
+  zh: { headline: '数据不足，暂不判定这个地址', subheadline: '关键数据源缺失或未通过校验，因此不给出评分、营收预测或租金上限。补充所需信息后会重新计算。' },
+  es: { headline: 'Aún no hay datos suficientes para juzgar esta dirección', subheadline: 'Faltan fuentes clave o no pasaron la validación, así que no se emite puntuación, previsión ni tope de alquiler. Añada los datos solicitados y el informe se volverá a calcular.' },
+};
+
 const MOCK_COPY: Record<Locale, { headline: string; subheadline: string; snapshot: string[]; risk: string; teaser: string }> = {
   en: {
     headline: 'Proceed with caution',
@@ -398,6 +405,12 @@ export async function POST(req: Request) {
     if (projection) {
       parsed = applyProjectionToFreeResult(parsed, projection, language);
       parsed.verdict = decisionTierToVerdict(projection.decision_tier);
+      // 审计: when the core issues no verdict, the prose may not read like one.
+      // "有条件可做" over an INSUFFICIENT_DATA conclusion is the contradiction S0 forbade.
+      if (projection.verdict === 'INSUFFICIENT_DATA') {
+        const copy = NO_VERDICT_COPY[language];
+        parsed = { ...parsed, headline: copy.headline, subheadline: copy.subheadline };
+      }
     } else {
       parsed = { ...parsed, decision_tier: 'need_more_data', verdict: 'caution', risk_audit_preview: { ...(parsed.risk_audit_preview ?? {}), decision_tier: 'need_more_data', overall_score: undefined, data_confidence_pct: undefined, layers: [], radar: {} } };
     }

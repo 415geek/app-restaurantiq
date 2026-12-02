@@ -111,6 +111,7 @@ function capInput(m: ReportModel): VerdictCapInput {
     coreSourceDegraded: m.competitors?.guard_passed === false,
     poolQuality: m.confidence?.components?.competitors?.quality ?? null,
     inputPendingConfirmation: m.input_sanity?.some((f) => f.blocks_scoring && !f.confirmed) === true,
+    scoredWeight: m.score.scored_weight ?? null,
   };
 }
 
@@ -125,7 +126,7 @@ interface Perturbation {
  * the per-dimension scores with the perturbation applied as a delta on the
  * stored score (so the unperturbed case is exactly the stored model).
  */
-function dimensionScores(m: ReportModel, base: Perturbation, p: Perturbation, rentMissing: boolean): Record<ScoreDimensionId, number> {
+function dimensionScores(m: ReportModel, base: Perturbation, p: Perturbation, rentMissing: boolean): Record<ScoreDimensionId, number | null> {
   const f = m.finance;
   const cm = f.contribution_margin ?? null;
   const safetyMult = f.breakeven_monthly && f.safety_monthly ? f.safety_monthly / f.breakeven_monthly : 1;
@@ -144,18 +145,27 @@ function dimensionScores(m: ReportModel, base: Perturbation, p: Perturbation, re
   };
   const at0 = evalAt(base);
   const at1 = evalAt(p);
-  const out = {} as Record<ScoreDimensionId, number>;
-  for (const d of m.score.dimensions) out[d.id] = d.score;
-  for (const id of DIMS) if (!(id in out)) out[id] = 50;
-  out.demand_coverage = Math.max(0, Math.min(100, round1(out.demand_coverage + (at1.demand - at0.demand))));
-  out.financial_viability = Math.max(0, Math.min(100, round1(out.financial_viability + (at1.fin - at0.fin))));
+  // N/A dimensions (审计 §10) stay N/A under perturbation: null means "carries no weight".
+  const out = {} as Record<ScoreDimensionId, number | null>;
+  for (const d of m.score.dimensions) out[d.id] = d.scored === false ? null : d.score;
+  for (const id of DIMS) if (!(id in out)) out[id] = null;
+  const shift = (cur: number | null, a: number | null, b: number | null) => (cur == null || a == null || b == null ? cur : Math.max(0, Math.min(100, round1(cur + (b - a)))));
+  out.demand_coverage = shift(out.demand_coverage, at0.demand, at1.demand);
+  out.financial_viability = shift(out.financial_viability, at0.fin, at1.fin);
   return out;
 }
 
-function totalWith(scores: Record<ScoreDimensionId, number>, weights: Record<string, number>): number {
+/** Total renormalised over the scored dimensions — the same rule as engines/cuisine-fit totalScore. */
+function totalWith(scores: Record<ScoreDimensionId, number | null>, weights: Record<string, number>): number {
   let t = 0;
-  for (const id of DIMS) t += (scores[id] * (weights[id] ?? 0)) / 100;
-  return round1(t);
+  let w = 0;
+  for (const id of DIMS) {
+    const s = scores[id];
+    if (s == null) continue;
+    t += s * (weights[id] ?? 0);
+    w += weights[id] ?? 0;
+  }
+  return w > 0 ? round1(t / w) : 0;
 }
 
 function evidenceGrades(m: ReportModel, rentMissing: boolean): EvidenceRow[] {
