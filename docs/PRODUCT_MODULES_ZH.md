@@ -588,3 +588,8 @@
 - **§2.3 交通口径诚实。** 可达维度的说明改为"重轨（BART / Caltrain）步行可达：否；轻轨与公交未检查"；Muni GTFS 属 PHASE 02。
 - **§7（免费页）与 §10（业态）。** 核心未判定时，免费页大标题改为确定性文案（"数据不足，暂不判定"），不再出现模型写的"有条件可做"；重新生成时会转发客户确认过的业态 id（那次运行把煲仔饭重新归为"中餐 · 其他"）。
 - **本阶段未做（需要数据源）：** 铺位身份与经营历史（DataSF / MLS）、Muni 交通（GTFS）、真实等时圈、评论挖掘、本地销售税趋势、Huff 校准、36 个月现金流、候选铺位对比、30 页重分章。对应审计路线图 PHASE 02–05。
+
+## 运行时配置优先级：密钥以部署环境为准，数据库只补缺（2026-12-04）
+- **事故**：生产环境一直在用 9 月重新生成过的 Google 密钥。`iq_settings` 运行时配置表（`lib/server/runtime-config.ts`）在每次函数启动时把存储的 `GOOGLE_MAPS_API_KEY` 行覆盖到 `process.env` 上，压过了 Vercel 的变量——所以在控制台改了三次、重新部署三次都没用，而且控制台里看不出原因。最终靠查表定位，先改行值，再做本次修改。
+- **规则**：白名单键分两类。*设置项*（`GOOGLE_PLACES_BILLED`、`IQ360_AUTO`、`IQ_ENGINE`、`IQ_STRUCTURED_OUTPUT`、`IQ_EMAIL_FROM`、`SUPPORT_WHATSAPP`、`SUPPORT_EMAIL`）仍由数据库覆盖部署环境，运维可免部署切换。*密钥*（`GOOGLE_MAPS_API_KEY`、`MAPBOX_TOKEN`、`CRON_SECRET`、`TAVILY_API_KEY`、`BRAVE_SEARCH_API_KEY`、`CENSUS_API_KEY`、`IQ_PRINT_TOKEN`、`RESEND_API_KEY`、`YELP_API_KEY`、`DATABASE_URL`）只要部署环境有非空值就以部署环境为准；表里的行只在部署缺少该键时作为兜底。被压住的行按名字记录日志（`[runtime-config] iq_settings rows ignored …`），便于删除或同步。
+- `applyRuntimeRows` 为纯函数并有单元测试（`lib/server/runtime-config.test.ts`，已纳入 `npm run test:iq`）。
