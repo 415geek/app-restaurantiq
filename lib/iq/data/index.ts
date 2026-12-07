@@ -17,6 +17,7 @@ import { fetchLodes, type LodesData } from './lodes';
 import { fetchOverturePois, type OverturePoiData } from './overture';
 import { fetchRentComps, type RentCompsData } from './rent-comps';
 import { fetchYelpCompetitors, type YelpData } from './yelp';
+import { fetchSfBusinessRegistry, type SiteIdentity } from './sf-business-registry';
 import { fetchTrafficProxy, type TrafficProxyData } from './traffic-proxy';
 import { fetchTransit, type TransitData } from './transit';
 import type { DataResult, DataSourceId, FetchContext, SiteInput } from './types';
@@ -37,6 +38,8 @@ export interface DataBundle {
   dev: DataResult<DevPipelineData> | null;
   /** §3.2: the independent second retrieval source; null when YELP_API_KEY is unset. */
   yelp: DataResult<YelpData> | null;
+  /** 审计 Phase 02: who is / was at the address (DataSF); failed-not-applicable outside San Francisco. */
+  business: DataResult<SiteIdentity> | null;
   user: DataResult<SiteInput>;
   results: DataResult<unknown>[];
   elapsed_ms: number;
@@ -57,6 +60,7 @@ export type Fetchers = {
   cex: typeof fetchCex;
   dev: typeof fetchDevPipeline;
   yelp: typeof fetchYelpCompetitors;
+  business: typeof fetchSfBusinessRegistry;
   /** §4.2 walking legs (Distance Matrix) — run by the pipeline once Layer 1 / 2 are known. */
   walking: typeof fetchWalkingDistances;
 };
@@ -74,6 +78,7 @@ export const defaultFetchers: Fetchers = {
   cex: fetchCex,
   dev: fetchDevPipeline,
   yelp: fetchYelpCompetitors,
+  business: fetchSfBusinessRegistry,
   walking: fetchWalkingDistances,
 };
 
@@ -153,6 +158,7 @@ export async function fetchAllData(
     cex: null,
     dev: null,
     yelp: null,
+    business: null,
     user: userResult,
     results: [userResult, geocode],
     elapsed_ms: 0,
@@ -170,7 +176,7 @@ export async function fetchAllData(
   const walkRadius = 800;
   void bboxAround; // geometry envelope is computed inside D2 from radiusM
 
-  const [acs, isochrones, overture, google, rent, transit, cex, dev, yelp] = await Promise.all([
+  const [acs, isochrones, overture, google, rent, transit, cex, dev, yelp, business] = await Promise.all([
     settle(F.acs({ geography: g.geography, lat: g.lat, lng: g.lng, radiusM: RADIUS_DRIVE15_M * 1.2 }, ctx), 'D2', 'ACS', ctx),
     settle(F.isochrones({ lat: g.lat, lng: g.lng }, ctx), 'D4', 'Isochrones', ctx),
     settle(F.overture({ lat: g.lat, lng: g.lng, radiusM: Math.max(3 * 1_609.344, RADIUS_DRIVE15_M), metro }, ctx), 'D5', 'Overture', ctx),
@@ -187,6 +193,8 @@ export async function fetchAllData(
     // §3.2: the second retrieval source runs beside Google, not after it — a
     // negative claim has to survive both engines before it may be printed.
     settle(F.yelp({ lat: g.lat, lng: g.lng, cuisineId: site.cuisine }, ctx), 'D13', 'Yelp', ctx),
+    // 审计 Phase 02: site identity — who is registered at the address today and who was before.
+    settle(F.business({ address: site.address, matchedAddress: g.matched_address, lat: g.lat, lng: g.lng, countyFips: g.geography.county }, ctx), 'D14', 'Site identity', ctx),
   ]);
 
   // D3 needs the tracts in the trade area (from D2); D7 needs Google place ids (from D6).
@@ -199,12 +207,12 @@ export async function fetchAllData(
     settle(F.traffic({ placeIds, metro, currentCounts }, ctx), 'D7', 'Traffic proxy', ctx),
   ]);
 
-  const results: DataResult<unknown>[] = [userResult, geocode, acs, lodes, isochrones, overture, google, traffic, rent, transit, cex, dev, yelp];
-  return { ...base, acs, lodes, isochrones, overture, google, traffic, rent, transit, cex, dev, yelp, results, elapsed_ms: Date.now() - t0 };
+  const results: DataResult<unknown>[] = [userResult, geocode, acs, lodes, isochrones, overture, google, traffic, rent, transit, cex, dev, yelp, business];
+  return { ...base, acs, lodes, isochrones, overture, google, traffic, rent, transit, cex, dev, yelp, business, results, elapsed_ms: Date.now() - t0 };
 }
 
 export function sourcesFromResults(results: DataResult<unknown>[]): SourceRow[] {
-  const order: DataSourceId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'];
+  const order: DataSourceId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14'];
   return order
     .map((id) => results.find((r) => r.id === id))
     .filter((r): r is DataResult<unknown> => Boolean(r))

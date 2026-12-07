@@ -373,13 +373,90 @@ function CoverPage({ model, staticMaps, lang }: PageProps) {
 
 /* ------------------------------------------------------------------ */
 /* 1 · At a glance                                                       */
+/**
+ * 审计 Phase 02 §2.1: the site's registered-business history in one line —
+ * the three most recent tenancies (newest first), each with its years and
+ * whether it is still on the register, plus the licensed floor-area band.
+ */
+function siteHistoryText(c: Ctx, m: ReportModel): string | null {
+  const si = m.site_identity;
+  if (!si) return null;
+  const T = c.S.p1;
+  if (!si.records) return T.siteHistoryNone;
+  const zh = c.lang === 'zh';
+  const yr = (d: string | null) => (d ? d.slice(0, 4) : '?');
+  // One entry per trade name: the same DBA re-registered under a new owner is one tenancy to the reader.
+  const byName = new Map<string, { dba: string; start: string | null; end: string | null; active: boolean }>();
+  for (const t of si.tenancies) {
+    const key = t.dba.toLowerCase().replace(/[^a-z0-9一-鿿]/g, '');
+    const cur = byName.get(key);
+    if (!cur) byName.set(key, { dba: t.dba, start: t.start, end: t.end, active: t.active });
+    else {
+      if (t.start && (!cur.start || t.start < cur.start)) cur.start = t.start;
+      if (t.end && (!cur.end || t.end > cur.end)) cur.end = t.end;
+      cur.active = cur.active || t.active;
+    }
+  }
+  const recent = [...byName.values()].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.start ?? '').localeCompare(a.start ?? '')).slice(0, 3);
+  const items = recent.map((t) => {
+    const span = t.active ? `${yr(t.start)}– · ${T.siteHistoryActive}` : `${yr(t.start)}–${yr(t.end)}`;
+    return zh ? `${t.dba}（${span}）` : `${t.dba} (${span})`;
+  });
+  const band = si.floor_area_band ? ` · ${fill(T.siteHistoryBand, { band: si.floor_area_band.replace(/\s*-\s*/, '–').replace(/SQFT/i, zh ? '平方英尺' : 'sq ft') })}` : '';
+  return items.join(' · ') + band;
+}
+
+/**
+ * 审计 Phase 02 §2.3: the transit line under the trade-area map. Heavy rail at
+ * the door first, then light rail, then the bus hierarchy; "not checked"
+ * outside the Muni stop table rather than "none".
+ */
+function transitAtDoor(c: Ctx, m: ReportModel): { value: string; sub: string } | null {
+  const T = c.S.p3;
+  const lt = m.access.local_transit;
+  const stations = m.access.transit;
+  if (!stations.length && !lt) return null;
+  const zh = c.lang === 'zh';
+  const dist = (d: number) => (d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`);
+  const kind = (k: string) => T.kind[k] ?? k;
+  const heavy = stations.filter((s) => (s.kind ?? 'heavy_rail') === 'heavy_rail');
+  const heavyWalk = heavy.filter((s) => s.walkable ?? s.distance_m <= 800).sort((a, b) => a.distance_m - b.distance_m);
+  const light = lt?.routes.filter((r) => r.kind === 'light_rail' || r.kind === 'streetcar') ?? [];
+  const rapid = lt?.routes.filter((r) => r.kind === 'rapid' || r.kind === 'express') ?? [];
+  const local = lt?.routes.filter((r) => r.kind === 'local') ?? [];
+  // Routes sharing a stop print together with that stop's distance; the L at the corner is not "L / K / M 25 m".
+  const groups = (rs: typeof light, k: string) => {
+    const g = new Map<string, { names: string[]; distance_m: number }>();
+    for (const r of rs) {
+      const cur = g.get(r.nearest_stop);
+      if (cur) cur.names.push(r.name);
+      else g.set(r.nearest_stop, { names: [r.name], distance_m: r.distance_m });
+    }
+    return [...g.values()].sort((a, b) => a.distance_m - b.distance_m).map((x) => `${x.names.join(' / ')} ${kind(k)} ${dist(x.distance_m)}`);
+  };
+  const parts: string[] = [];
+  if (heavyWalk.length) parts.push(`${heavyWalk[0].system} ${heavyWalk[0].name} ${dist(heavyWalk[0].distance_m)}`);
+  if (light.length) parts.push(...groups(light, light[0].kind));
+  if (rapid.length) parts.push(...groups(rapid, 'rapid'));
+  if (!parts.length && local.length) parts.push(`${local.map((r) => r.name).join(' / ')} ${kind('local')} ${dist(local[0].distance_m)}`);
+  let value = parts.length ? parts.join(' · ') : lt && lt.coverage === 'covered' ? T.transitNone : '';
+  if (!value && lt?.coverage === 'outside') value = T.transitUnchecked;
+  const subParts: string[] = [];
+  if (parts.length && local.length) subParts.push(`${kind('local')} ${local.map((r) => r.name).join(zh ? '、' : ', ')}`);
+  const nearestHeavy = heavy.length ? [...heavy].sort((a, b) => a.distance_m - b.distance_m)[0] : null;
+  if (nearestHeavy && !heavyWalk.length) subParts.push(fill(T.transitNearestRail, { name: `${nearestHeavy.system} ${nearestHeavy.name}`, dist: dist(nearestHeavy.distance_m) }));
+  if (lt && lt.coverage === 'covered') subParts.push(fill(T.transitSub, { n: lt.routes.length, m: lt.walk_radius_m }));
+  else if (lt && lt.coverage === 'outside' && parts.length) subParts.push(T.transitUnchecked);
+  return { value: value || c.S.na, sub: subParts.join(' · ') };
+}
+
 /* ------------------------------------------------------------------ */
 function Page1({ model, staticMaps, lang }: PageProps) {
   const c = ctxOf(model, lang);
   const { S, F } = c;
   const m = model;
   return (
-    <PageShell c={c} model={m} pageId="page_1" chips={<SourceChips model={m} ids={['D1', 'D12']} model_labels={[S.p1.chipScore]} lang={c.lang} />}>
+    <PageShell c={c} model={m} pageId="page_1" chips={<SourceChips model={m} ids={m.site_identity ? ['D1', 'D14', 'D12'] : ['D1', 'D12']} model_labels={[S.p1.chipScore]} lang={c.lang} />}>
       <div className="cover">
         <div className="cover-brand">
           <span className="brand-name">{S.brand.name}</span>
@@ -434,6 +511,14 @@ function Page1({ model, staticMaps, lang }: PageProps) {
                     {m.geo.metro ? ` · ${m.geo.metro}` : ''}
                   </Cell>
                 </tr>
+                {m.site_identity ? (
+                  <tr>
+                    <th>{S.p1.siteHistory}</th>
+                    <Cell className="wrap" na={S.na}>
+                      {siteHistoryText(c, m)}
+                    </Cell>
+                  </tr>
+                ) : null}
               </tbody>
             </table>
           </div>
@@ -673,6 +758,16 @@ function Page3({ model, staticMaps, lang }: PageProps) {
         <KeyNumber label={S.p3.method} value={m.trade_area.isochrone_method === 'mapbox' ? S.p3.methodMapbox : S.p3.methodRadius} sub={S.p3.methodSub} />
         <KeyNumber label={S.p3.places} value={F.int(cc.candidates_total)} sub={fill(S.p3.placesSub, { l1: cc.counts.direct, l2: cc.counts.same_category, l3: cc.counts.l3, l4: cc.anchors_known === false ? S.withheld.anchorsUnknown : cc.l4.length })} />
       </div>
+      {(() => {
+        const t = transitAtDoor(c, m);
+        return t ? (
+          <p className="map-transit">
+            <span className="map-transit-label">{S.p3.transit}</span>
+            <span className="map-transit-value">{t.value}</span>
+            {t.sub ? <span className="map-transit-sub"> · {t.sub}</span> : null}
+          </p>
+        ) : null;
+      })()}
       <XRef>{S.p3.xref}</XRef>
     </PageShell>
   );

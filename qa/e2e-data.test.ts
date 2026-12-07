@@ -65,8 +65,9 @@ test('Phase 1 acceptance: Millbrae data bundle', async () => {
 
   // sources[] complete with statuses
   const sources = sourcesFromResults(bundle.results);
-  // D1–D13: §3.2 added Yelp as the second competitor retrieval source.
-  assert.equal(sources.length, 13, sources.map((s) => s.id).join(','));
+  // D1–D14: §3.2 added Yelp as the second competitor retrieval source; Phase 02 added the DataSF business registry (listed as not applicable outside San Francisco).
+  assert.equal(sources.length, 14, sources.map((s) => s.id).join(','));
+  assert.equal(sources.find((s) => s.id === 'D14')?.status, 'failed');
   for (const s of sources) assert.ok(['ok', 'partial', 'failed'].includes(s.status), `${s.id} has status`);
   assert.ok(sources.every((s) => s.coverage_note.length > 0));
 

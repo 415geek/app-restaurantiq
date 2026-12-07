@@ -21,7 +21,8 @@ export type DataSourceId =
   | 'D10' // BLS CEX food-away-from-home
   | 'D11' // development pipeline
   | 'D12' // user inputs
-  | 'D13'; // Yelp Fusion — the independent second retrieval source (底层重构 §3.2)
+  | 'D13' // Yelp Fusion — the independent second retrieval source (底层重构 §3.2)
+  | 'D14'; // DataSF registered businesses — site identity & business history (审计 Phase 02)
 
 export type DataStatus = 'ok' | 'partial' | 'failed';
 
@@ -139,6 +140,7 @@ export const DATA_SOURCE_NAMES: Record<DataSourceId, string> = {
   D11: 'Development pipeline',
   D12: 'User inputs',
   D13: 'Yelp Fusion (second competitor retrieval source)',
+  D14: 'Site identity & business history (DataSF registered businesses)',
 };
 
 export function nowIso(ctx: Pick<FetchContext, 'now'>): string {

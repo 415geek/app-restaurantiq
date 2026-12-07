@@ -428,13 +428,81 @@ const reportModelShape = z.object({
     huff: z.object({ alpha: z.number(), beta: z.number(), site_attractiveness: nullableNum, competitor_set: z.number() }),
   }),
   access: z.object({
+    /** Heavy-rail stations (BART / Caltrain) and, since Phase 02, walkable light-rail / streetcar lines with their nearest stop. `kind` absent = heavy rail (older models). */
     transit: z.array(
-      z.object({ system: z.string(), name: z.string(), distance_m: z.number(), avg_weekday_exits: nullableNum }),
+      z.object({
+        system: z.string(),
+        name: z.string(),
+        distance_m: z.number(),
+        avg_weekday_exits: nullableNum,
+        kind: z.enum(['heavy_rail', 'light_rail', 'streetcar']).optional(),
+        lat: nullableNum.optional(),
+        lng: nullableNum.optional(),
+        walkable: z.boolean().optional(),
+      }),
     ),
     aadt: z.array(z.object({ route: z.string(), aadt: z.number(), year: z.number(), distance_m: z.number() })),
     parking: z.object({ spaces: nullableNum, source: z.enum(['user_input', 'overture_estimate', 'none']) }),
     commute_mix: z.object({ transit: nullableNum, walk: nullableNum, drove_alone: nullableNum }),
+    /**
+     * 审计 Phase 02: local transit (SF Muni) — every route with a stop inside the
+     * walk radius. `coverage: 'outside'` means the stop table does not cover the
+     * site and nothing is claimed about buses there; null = not available on
+     * this model (stored before Phase 02 or the table failed to load).
+     */
+    local_transit: z
+      .object({
+        agency: z.string(),
+        coverage: z.enum(['covered', 'outside']),
+        walk_radius_m: z.number(),
+        stops_walkable: z.number(),
+        data_as_of: z.string().nullable(),
+        routes: z.array(
+          z.object({
+            name: z.string(),
+            kind: z.enum(['light_rail', 'streetcar', 'cable_car', 'rapid', 'express', 'local']),
+            nearest_stop: z.string(),
+            distance_m: z.number(),
+            lat: nullableNum,
+            lng: nullableNum,
+          }),
+        ),
+      })
+      .nullable()
+      .default(null),
   }),
+  /**
+   * 审计 Phase 02 §2.1 site identity: who is registered at the address today
+   * and who was before (DataSF registered businesses). null when the source
+   * did not run or does not cover the address — never an empty history.
+   */
+  site_identity: z
+    .object({
+      source: z.string(),
+      address_key: z.string(),
+      records: z.number(),
+      tenancies: z.array(
+        z.object({
+          dba: z.string(),
+          owner: z.string().nullable(),
+          start: z.string().nullable(),
+          end: z.string().nullable(),
+          active: z.boolean(),
+          naics: z.string().nullable(),
+          license: z.string().nullable(),
+          restaurant: z.boolean().nullable(),
+        }),
+      ),
+      current: z.array(z.string()),
+      latest_registration: z.object({ dba: z.string(), owner: z.string().nullable(), start: z.string(), restaurant: z.boolean().nullable() }).nullable(),
+      latest_registration_days: nullableNum,
+      prior_restaurants: z.array(z.object({ dba: z.string(), start: z.string().nullable(), end: z.string().nullable() })),
+      floor_area_band: z.string().nullable(),
+      turnover_10y: z.number(),
+      data_as_of: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
   finance: z.object({
     method: z.string(),
     fixed_cost: z.object({

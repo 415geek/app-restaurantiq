@@ -31,7 +31,11 @@ import {
   type LlmClassifier,
 } from './engines/competitor';
 import { computeConfidence, type SourceStatusMap } from './engines/confidence';
-import { buildConditions, dimensionRow, scoreDemandCoverage, scoreDimensions, scoreFinancialViability, scoredWeight, totalScore, verdictFor, type ScoreInput } from './engines/cuisine-fit';
+import { accessFromLocalTransit, buildConditions, dimensionRow, scoreDemandCoverage, scoreDimensions, scoreFinancialViability, scoredWeight, totalScore, verdictFor, type ScoreInput } from './engines/cuisine-fit';
+import { RECENT_REGISTRATION_DAYS } from './data/sf-business-registry';
+
+/** Heavy-rail rows of access.transit (older models carry no `kind`: every row was heavy rail). */
+const heavyRail = (m: Pick<ReportModel, 'access'>) => m.access.transit.filter((s) => (s.kind ?? 'heavy_rail') === 'heavy_rail');
 import { computeConceptShare, type DemandBasis } from './engines/cuisine-share';
 import { alignCaptureToCoverage, computeHuff, lunchAudienceFor, type HuffCompetitor, type HuffResult } from './engines/demand-huff';
 import { YELP_RADIUS_M } from './data/yelp';
@@ -494,8 +498,18 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
 
   // ── Access (Phase 2.5) ──────────────────────────────────────────────────
   const transit = bundle.transit?.data;
+  const localTransit = transit?.local_transit ?? null;
   const access: ReportModel['access'] = {
-    transit: (transit?.rail_stations ?? []).map((s) => ({ system: s.system, name: s.name, distance_m: Math.round(s.distance_m), avg_weekday_exits: s.avg_weekday_exits })),
+    transit: [
+      ...(transit?.rail_stations ?? []).map((s) => ({ system: s.system, name: s.name, distance_m: Math.round(s.distance_m), avg_weekday_exits: s.avg_weekday_exits, kind: 'heavy_rail' as const, lat: s.lat, lng: s.lng, walkable: s.walkable })),
+      // 审计 Phase 02: walkable light-rail / streetcar lines join the station list (with coordinates, so the map can draw them).
+      ...(localTransit?.routes ?? [])
+        .filter((r) => r.kind === 'light_rail' || r.kind === 'streetcar')
+        .map((r) => ({ system: 'Muni', name: `${r.name} · ${r.nearest_stop}`, distance_m: r.distance_m, avg_weekday_exits: null, kind: r.kind as 'light_rail' | 'streetcar', lat: r.lat, lng: r.lng, walkable: true })),
+    ],
+    local_transit: localTransit
+      ? { agency: localTransit.agency, coverage: localTransit.coverage, walk_radius_m: localTransit.walk_radius_m, stops_walkable: localTransit.stops_walkable, data_as_of: localTransit.data_as_of, routes: localTransit.routes.map((r) => ({ name: r.name, kind: r.kind, nearest_stop: r.nearest_stop, distance_m: r.distance_m, lat: r.lat, lng: r.lng })) }
+      : null,
     aadt: (transit?.aadt ?? []).map((a) => ({ route: a.route, aadt: a.aadt, year: a.year, distance_m: Math.round(a.distance_m) })),
     parking: site.parking_spaces != null ? { spaces: site.parking_spaces, source: 'user_input' } : { spaces: null, source: 'none' },
     commute_mix: {
@@ -532,6 +546,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
         max_aadt: access.aadt.length ? Math.max(...access.aadt.map((a) => a.aadt)) : null,
         parking: access.parking,
         transit_commute_share: access.commute_mix.transit,
+        ...accessFromLocalTransit(access.local_transit),
       },
       finance: { occupancy_cost_ratio: fin.occupancy_cost_ratio, rent: fin.fixed_cost.rent, breakeven_monthly: fin.breakeven_monthly, safety_monthly: fin.safety_monthly, base_revenue: fin.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null, max_rent_for_10pct_usd: fin.max_rent_for_10pct_usd, rent_target_ratio: fin.rent_target_ratio },
       demand: { captured_monthly_usd: hf.captured_monthly_usd, lunch_usd: hf.lunch_usd, dinner_usd: hf.dinner_usd, dayparts: hf.dayparts },
@@ -736,6 +751,8 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
       huff: huff.huff,
     },
     access,
+    // 审计 Phase 02 §2.1: who is registered at the address (null outside DataSF coverage — never an empty history).
+    site_identity: bundle.business?.data ?? null,
     finance,
     score: { total, verdict: verdictFor(total, rentMissing), dimensions: dims, scored_weight: scoredWeight(dims), conditions, alternatives, user_cuisine_rank, cannibalization },
     confidence,
@@ -746,6 +763,25 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     value_modules: { rent_ceiling: computeRentCeiling({ cuisine: site.cuisine, finance, captured_monthly_usd: huff.captured_monthly_usd, asking_rent_usd: rentBlocked ? null : site.rent_usd }), robustness: null },
   };
   const risks = computeRisks({ ...partial, dev_projects: bundle.dev?.data?.projects.length ?? 0 });
+  // 审计 Phase 02 §2.1: a registration newer than a year at the address is a lease-availability
+  // signal — the space may already be let (or the customer is the registrant). Unquantified by design.
+  const si = partial.site_identity;
+  if (si?.latest_registration && si.latest_registration_days != null && si.latest_registration_days <= RECENT_REGISTRATION_DAYS) {
+    const lr = si.latest_registration;
+    risks.push({
+      id: risks.length + 1,
+      risk_zh: `该地址 ${lr.start} 有新的商户登记（${lr.dba}${lr.restaurant ? '，餐饮类' : ''}），距今 ${si.latest_registration_days} 天`,
+      risk_en: `A new business was registered at this address on ${lr.start} (${lr.dba}${lr.restaurant ? ', food service' : ''}), ${si.latest_registration_days} days ago`,
+      prob: 'medium',
+      impact_usd: null,
+      impact_formula_zh: null,
+      impact_formula_en: null,
+      unquantified_zh: '若登记方不是您，该铺位可能已被承租或正在转让；这是可用性风险，不是金额损失',
+      unquantified_en: 'If the registrant is not you, the space may already be leased or in transfer; this is an availability risk, not a dollar loss',
+      trigger: '登记名称不是您或您的公司',
+      hedge: '签约前向房东核实该登记与铺位的关系（是否为前任租户的转让、是否已另租）',
+    });
+  }
   const model = parseReportModel({ ...partial, risks });
   // §4.1 单一结论源 (P0-A): freeze THE conclusion on the model. Both the web
   // standard report and the 360° PDF print this object — nothing re-derives a
@@ -809,10 +845,11 @@ export function rederiveWithoutRent(model: ReportModel): ReportModel {
     },
     access: {
       walkable_rail: null,
-      nearest_rail_m: m.access.transit.length ? Math.min(...m.access.transit.map((s) => s.distance_m)) : null,
+      nearest_rail_m: heavyRail(m).length ? Math.min(...heavyRail(m).map((s) => s.distance_m)) : null,
       max_aadt: m.access.aadt.length ? Math.max(...m.access.aadt.map((a) => a.aadt)) : null,
       parking: m.access.parking,
       transit_commute_share: m.access.commute_mix.transit,
+      ...accessFromLocalTransit(m.access.local_transit),
     },
     finance: { occupancy_cost_ratio: finance.occupancy_cost_ratio, rent: finance.fixed_cost.rent, breakeven_monthly: finance.breakeven_monthly, safety_monthly: finance.safety_monthly, base_revenue: finance.scenarios.find((s) => s.id === 'base')?.monthly_revenue ?? null, max_rent_for_10pct_usd: finance.max_rent_for_10pct_usd, rent_target_ratio: finance.rent_target_ratio },
     demand: { captured_monthly_usd: captured, lunch_usd: m.demand.lunch_usd, dinner_usd: m.demand.dinner_usd, dayparts: m.demand.dayparts },

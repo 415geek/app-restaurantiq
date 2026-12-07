@@ -1010,6 +1010,19 @@ strong {
   grid-template-columns: repeat(3, 1fr);
   gap: 10pt;
 }
+/* 审计 Phase 02 §2.3: transit at the door, one line under the map facts */
+.map-transit {
+  margin: 6pt 0 0;
+  font-size: 8.5pt;
+  line-height: 1.4;
+}
+.map-transit-label {
+  font-weight: 600;
+  margin-right: 6pt;
+}
+.map-transit-sub {
+  color: var(--ink-2, #5b6472);
+}
 
 /* ---------- competitor cards ---------- */
 .cards-grid {

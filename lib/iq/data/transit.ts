@@ -1,10 +1,18 @@
 /**
  * D9 · Transit & traffic counts.
- *   rail: BART + Caltrain stations from lib/iq/params/bart_stations.json —
- *         everything within `walkRadiusM` (default 800 m) plus the nearest 3.
- *   aadt: Caltrans Traffic_AADT ArcGIS query (state highways only, CA only),
- *         2-mile radius, top 5 by AADT. Same query shape as
- *         lib/funnel/external-data/caltrans.ts but routed through ctx.fetch.
+ *   rail:  BART + Caltrain stations from lib/iq/params/bart_stations.json —
+ *          everything within `walkRadiusM` (default 800 m) plus the nearest 3.
+ *   local: SF Muni light rail, streetcar, cable car, rapid / express / local
+ *          bus from lib/iq/params/muni_stops.json (DataSF stops × routes, see
+ *          scripts/refresh-muni-stops.ts) — every route with a stop inside
+ *          `walkRadiusM`, with its nearest stop. Audit Phase 02: the access
+ *          driver used to say "light rail and bus not checked"; a site on the
+ *          L Taraval with the 28 / 28R at the corner scored like a site with
+ *          no transit at all. Outside San Francisco the table says nothing, and
+ *          the result says so (`coverage: 'outside'`) instead of reporting zero.
+ *   aadt:  Caltrans Traffic_AADT ArcGIS query (state highways only, CA only),
+ *          2-mile radius, top 5 by AADT. Same query shape as
+ *          lib/funnel/external-data/caltrans.ts but routed through ctx.fetch.
  *
  * BART ridership figures in the JSON are approximate FY2024 exits; Caltrain
  * has none → any station with null ridership makes the result `partial`.
@@ -19,7 +27,9 @@ import type { DataResult, FetchContext } from './types';
 import { DATA_SOURCE_NAMES, failed, nowIso } from './types';
 
 export const TRANSIT_SOURCE_ID = 'D9' as const;
-export const TRANSIT_LICENSE = 'BART / Caltrain open data (station list) · Caltrans Traffic Census (public)';
+export const TRANSIT_LICENSE = 'BART / Caltrain open data (station list) · DataSF Muni stops & routes (ODC-PDDL) · Caltrans Traffic Census (public)';
+/** A site farther than this from every Muni stop is outside the table's coverage (SF city limits ≈ 11 km across). */
+const MUNI_COVERAGE_MAX_M = 1_500;
 export const AADT_CACHE_TTL_S = 180 * 24 * 3600;
 const AADT_CACHE_SOURCE = 'iq360_aadt';
 const AADT_RADIUS_MI = 2;
@@ -54,8 +64,35 @@ export interface AadtSegment {
   distance_m: number;
 }
 
+export type MuniRouteKind = 'light_rail' | 'streetcar' | 'cable_car' | 'rapid' | 'express' | 'local';
+/** Kinds in the order they are reported and scored: fixed-guideway first, then the bus hierarchy. */
+export const MUNI_KIND_ORDER: readonly MuniRouteKind[] = ['light_rail', 'streetcar', 'cable_car', 'rapid', 'express', 'local'];
+
+export interface LocalTransitRoute {
+  name: string;
+  kind: MuniRouteKind;
+  /** The route's stop nearest to the site (inside the walk radius). */
+  nearest_stop: string;
+  distance_m: number;
+  lat: number;
+  lng: number;
+}
+
+export interface LocalTransit {
+  agency: string;
+  /** 'covered' when the site is inside the stop table's area; 'outside' means nothing is known about local transit there. */
+  coverage: 'covered' | 'outside';
+  walk_radius_m: number;
+  /** Unique routes with at least one stop inside the walk radius, kind order then distance. Empty when covered and none. */
+  routes: LocalTransitRoute[];
+  stops_walkable: number;
+  data_as_of: string | null;
+}
+
 export interface TransitData {
   rail_stations: RailStation[];
+  /** null only when the Muni table failed to load. */
+  local_transit: LocalTransit | null;
   aadt: AadtSegment[];
   aadt_source: 'caltrans' | 'none';
   walk_radius_m: number;
@@ -76,9 +113,92 @@ export interface StationRecord {
   avg_weekday_exits: number | null;
 }
 
+export interface MuniStopRecord {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  routes: string[];
+}
+
+export interface MuniTable {
+  source: string;
+  license: string;
+  coverage: string;
+  data_as_of: string | null;
+  routes: Array<{ name: string; kind: MuniRouteKind }>;
+  stops: MuniStopRecord[];
+}
+
 export interface TransitDeps {
   /** Injectable station table (tests). Default: lib/iq/params/bart_stations.json. */
   stations?: () => { ridership_source: string | null; stations: StationRecord[] };
+  /** Injectable Muni stop table (tests). Default: lib/iq/params/muni_stops.json. */
+  muni?: () => MuniTable;
+}
+
+const muniFileSchema = z.object({
+  source: z.string(),
+  license: z.string(),
+  coverage: z.string(),
+  data_as_of: z.string().nullable(),
+  routes: z.array(z.object({ name: z.string(), kind: z.enum(['light_rail', 'streetcar', 'cable_car', 'rapid', 'express', 'local']) })),
+  stops: z.array(z.object({ id: z.string(), name: z.string(), lat: z.number(), lng: z.number(), routes: z.array(z.string()) })),
+});
+
+let muniCache: MuniTable | null = null;
+
+export function loadMuniTable(): MuniTable {
+  if (!muniCache) {
+    const raw = JSON.parse(readFileSync(join(process.cwd(), 'lib', 'iq', 'params', 'muni_stops.json'), 'utf8'));
+    muniCache = muniFileSchema.parse(raw);
+  }
+  return muniCache;
+}
+
+/**
+ * Every Muni route with a stop inside the walk radius, each with its nearest
+ * stop. `coverage: 'outside'` when no stop of the table lies within
+ * MUNI_COVERAGE_MAX_M — the table covers San Francisco only, and a site in
+ * Daly City must not read "no bus" because SamTrans is not in it.
+ */
+export function rankMuniRoutes(site: { lat: number; lng: number }, table: MuniTable, walkRadiusM: number): LocalTransit {
+  const kindOf = new Map(table.routes.map((r) => [r.name, r.kind] as const));
+  const rank = (k: MuniRouteKind) => MUNI_KIND_ORDER.indexOf(k);
+  let nearestAny = Infinity;
+  const best = new Map<string, LocalTransitRoute>();
+  let stopsWalkable = 0;
+  for (const s of table.stops) {
+    const d = Math.round(haversineM(site, s));
+    if (d < nearestAny) nearestAny = d;
+    if (d > walkRadiusM) continue;
+    stopsWalkable++;
+    for (const name of s.routes) {
+      const kind = kindOf.get(name);
+      if (!kind) continue;
+      const cur = best.get(name);
+      if (!cur || d < cur.distance_m) best.set(name, { name, kind, nearest_stop: s.name, distance_m: d, lat: s.lat, lng: s.lng });
+    }
+  }
+  const coverage: LocalTransit['coverage'] = nearestAny <= MUNI_COVERAGE_MAX_M ? 'covered' : 'outside';
+  const routes = coverage === 'covered' ? [...best.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || a.distance_m - b.distance_m || a.name.localeCompare(b.name)) : [];
+  return { agency: 'SFMTA Muni', coverage, walk_radius_m: walkRadiusM, routes, stops_walkable: coverage === 'covered' ? stopsWalkable : 0, data_as_of: table.data_as_of };
+}
+
+const MUNI_KIND_ZH: Record<MuniRouteKind, string> = { light_rail: '轻轨', streetcar: '有轨电车', cable_car: '缆车', rapid: '快线公交', express: '快速/通勤公交', local: '公交' };
+
+/** One Chinese phrase per kind present: `轻轨 L（Taraval St&19th Ave 31 m）、快线公交 28R（49 m）、公交 28、91、48`. */
+export function describeLocalTransitZh(lt: LocalTransit): string {
+  if (lt.coverage === 'outside') return '本地轻轨与公交站点库仅覆盖旧金山 Muni，本址不在覆盖范围，轻轨与公交未检查';
+  if (!lt.routes.length) return `步行 ${lt.walk_radius_m} m 内无 Muni 站点`;
+  const parts: string[] = [];
+  for (const kind of MUNI_KIND_ORDER) {
+    const rs = lt.routes.filter((r) => r.kind === kind);
+    if (!rs.length) continue;
+    if (kind === 'local') parts.push(`${MUNI_KIND_ZH[kind]} ${rs.map((r) => r.name).join('、')}`);
+    else parts.push(`${MUNI_KIND_ZH[kind]} ${rs.map((r) => `${r.name}（${r.nearest_stop} ${r.distance_m} m）`).join('、')}`);
+  }
+  return `Muni 步行 ${lt.walk_radius_m} m 内 ${lt.routes.length} 条线路：${parts.join('；')}`;
 }
 
 const stationFileSchema = z.object({
@@ -226,6 +346,17 @@ export async function fetchTransit(
     notes.push(`站点表加载失败（${msg.slice(0, 80)}）`);
   }
 
+  // local transit (SF Muni)
+  let local_transit: LocalTransit | null = null;
+  try {
+    local_transit = rankMuniRoutes(site, (deps.muni ?? loadMuniTable)(), walkRadiusM);
+    notes.push(describeLocalTransitZh(local_transit));
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    errors.push(`muni: ${msg}`);
+    notes.push(`Muni 站点表加载失败（${msg.slice(0, 80)}），轻轨与公交未检查`);
+  }
+
   // aadt
   let aadt: AadtSegment[] = [];
   let aadtSource: TransitData['aadt_source'] = 'none';
@@ -271,24 +402,25 @@ export async function fetchTransit(
     }
   }
 
-  if (railThrew && (aadtThrew || !isCa)) {
+  // Nothing usable at all: the station table threw, the Muni table does not cover the site, and no AADT.
+  if (railThrew && local_transit?.coverage !== 'covered' && (aadtThrew || !isCa)) {
     return failed<TransitData>(TRANSIT_SOURCE_ID, ctx, {
-      source: 'BART/Caltrain station table + Caltrans AADT',
+      source: 'BART/Caltrain station table + Muni stop table + Caltrans AADT',
       license: TRANSIT_LICENSE,
       note: notes.join('；'),
       error: errors.join(' | '),
     });
   }
 
-  const hasAny = rail.length > 0 || aadt.length > 0;
+  const hasAny = rail.length > 0 || aadt.length > 0 || (local_transit?.routes.length ?? 0) > 0;
   const ridershipMissing = rail.some((s) => s.avg_weekday_exits == null);
-  const status: DataResult<TransitData>['status'] = !hasAny || ridershipMissing || aadtThrew || railThrew ? 'partial' : 'ok';
+  const status: DataResult<TransitData>['status'] = !hasAny || ridershipMissing || aadtThrew || railThrew || local_transit == null ? 'partial' : 'ok';
   return {
     id: TRANSIT_SOURCE_ID,
     name: DATA_SOURCE_NAMES.D9,
     status,
-    data: { rail_stations: rail, aadt, aadt_source: aadtSource, walk_radius_m: walkRadiusM },
-    source: `BART/Caltrain station table (lib/iq/params/bart_stations.json)${aadtSource === 'caltrans' ? ' + Caltrans Traffic_AADT (ArcGIS)' : ''}`,
+    data: { rail_stations: rail, local_transit, aadt, aadt_source: aadtSource, walk_radius_m: walkRadiusM },
+    source: `BART/Caltrain station table (lib/iq/params/bart_stations.json)${local_transit ? ' + DataSF Muni stops × routes (lib/iq/params/muni_stops.json)' : ''}${aadtSource === 'caltrans' ? ' + Caltrans Traffic_AADT (ArcGIS)' : ''}`,
     fetched_at: nowIso(ctx),
     license: TRANSIT_LICENSE,
     cost_usd: 0,

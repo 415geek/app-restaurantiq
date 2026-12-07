@@ -16,7 +16,10 @@ import { reportModelSchema, type ReportModel } from '@/lib/iq/model/schema';
 import { backfillValueModules } from '@/lib/iq/engines/rent-ceiling';
 import { alignCaptureToCoverage, type HuffResult } from '@/lib/iq/engines/demand-huff';
 import { computeFinance } from '@/lib/iq/engines/finance';
-import { scoreDimensions, totalScore, scoredWeight, type ScoreInput } from '@/lib/iq/engines/cuisine-fit';
+import { accessFromLocalTransit, railDriverZh, scoreDimensions, scoreRailAccess, totalScore, scoredWeight, type ScoreInput } from '@/lib/iq/engines/cuisine-fit';
+import { loadMuniTable, rankMuniRoutes } from '@/lib/iq/data/transit';
+import { summarizeSiteIdentity } from '@/lib/iq/data/sf-business-registry';
+import { plainText } from '@/lib/iq/narrative/plain';
 import { verdictFromScore } from '@/lib/iq/conclusion/conclusion';
 import { ReportDocument } from '@/lib/iq/render/pages';
 import { customerFacing, precheckReasons } from '@/lib/iq/render/format';
@@ -188,10 +191,41 @@ test('Rendering — cross-references resolve to the live page order (审计 §7 
   assert.ok(zh.includes('保本线与安全线见第 11 页'), 'the finance page is cited as page 11');
 });
 
-test('Pending (Phase 02, needs data sources): site identity and Muni transit', { todo: true }, () => {
-  // Site Identity: S & E Cafe + the business-for-sale listing (DataSF registered businesses / MLS).
-  // Transit: L Taraval, 28, 28R (GTFS). Today the driver text says heavy rail only and that light rail / bus were not checked.
-  const m = load();
-  const access = m.score.dimensions.find((d) => d.id === 'access_traffic')!;
-  assert.ok(access.drivers.some((d) => d.includes('轨道')));
+test('Phase 02 — site identity and Muni transit at 2406 19th Ave (审计 §2.1 / §2.3)', () => {
+  const base = load();
+  // Transit: the L Taraval stops at the corner, the 28 / 28R run up 19th Ave — the old driver said "light rail and bus not checked".
+  const lt = rankMuniRoutes({ lat: base.input.lat, lng: base.input.lng }, loadMuniTable(), 800);
+  assert.equal(lt.coverage, 'covered');
+  assert.equal(lt.routes.find((r) => r.name === 'L')?.kind, 'light_rail');
+  assert.equal(lt.routes.find((r) => r.name === '28R')?.kind, 'rapid');
+  assert.ok(lt.routes.some((r) => r.name === '28'));
+  const heavyOnly: ScoreInput['access'] = { walkable_rail: false, nearest_rail_m: 3_416, max_aadt: null, parking: { spaces: null, source: 'none' }, transit_commute_share: 0.2 };
+  assert.equal(scoreRailAccess(heavyOnly), 20, 'before Phase 02 the site scored as transit-less');
+  assert.match(railDriverZh(heavyOnly), /轻轨与公交未检查/, 'an unchecked site still says so — never "no transit"');
+  const withMuni = { ...heavyOnly, ...accessFromLocalTransit(lt) };
+  assert.equal(scoreRailAccess(withMuni), 80, 'a walkable light-rail line is the 80 tier');
+  const drv = railDriverZh(withMuni);
+  assert.match(drv, /轻轨步行可达 是（L \d+ m/, 'the L first; K / M at West Portal sit just inside 800 m');
+  assert.match(drv, /快线公交步行可达 是（28R \d+ m）/);
+  assert.ok(!drv.includes('未检查'));
+  const en = plainText(drv, 'en');
+  assert.match(en, /light rail within walking distance: yes \(L \d+ m/);
+  assert.match(en, /rapid bus: yes \(28R \d+ m\)/);
+  assert.ok(!/[一-鿿]/.test(en), `English driver carries no Chinese: ${en}`);
+  assert.ok(!/[一-鿿]/.test(plainText(drv, 'es')));
+
+  // Site identity: S & E Cafe on the register since 2012, a restaurant licence of 1,000–2,000 sq ft, a new restaurant registration five weeks before the report.
+  const rows = JSON.parse(readFileSync(join(process.cwd(), 'qa', 'fixtures', 'datasf_business_2406_19th_ave.json'), 'utf8'));
+  const si = summarizeSiteIdentity(rows, '2406 19TH AVE', new Date('2026-12-07T00:00:00Z'));
+  assert.equal(si.latest_registration?.dba, 'Kan Woo Shun LLC');
+  assert.ok(si.current.includes('S & E Cafe'));
+
+  const m: ReportModel = { ...base, access: { ...base.access, local_transit: lt }, site_identity: si };
+  for (const lang of ['zh', 'en', 'es'] as const) {
+    const html = render(m, lang);
+    assert.ok(html.includes('S &amp; E Cafe'), `${lang}: the current tenant is named on the cover`);
+    assert.ok(html.includes('Kan Woo Shun LLC'), `${lang}: the new registration is named`);
+    assert.match(html, /L (轻轨|light rail|tren ligero) \d+ m/, `${lang}: the L Taraval is on the trade-area page`);
+    assert.match(html, /28R? ?(\/ 28R)? (快线公交|rapid bus|autobús rápido)/, `${lang}: the rapid bus is on the trade-area page`);
+  }
 });

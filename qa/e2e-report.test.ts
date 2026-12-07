@@ -129,8 +129,10 @@ test('Phase 4: single score(), reconciliation, hidden payback, alternatives', as
   assert.equal(model.input.audience, 'chinese');
   assert.equal(model.score.conditions.length, 2);
   assert.ok(model.confidence.total > 0 && model.confidence.total <= 100);
-  // D1–D13: §3.2 added Yelp as the second competitor retrieval source.
-  assert.equal(model.sources.length, 13);
+  // D1–D14: §3.2 added Yelp as the second competitor retrieval source; Phase 02 added the DataSF business registry (not applicable in Millbrae, still listed).
+  assert.equal(model.sources.length, 14);
+  assert.equal(model.sources.find((s) => s.id === 'D14')?.status, 'failed');
+  assert.equal(model.site_identity, null);
   assert.ok(model.meta.cost_usd <= 0.5);
   assert.ok(model.risks.length >= 1);
   // R6: no KPI without an input behind it

@@ -10,6 +10,49 @@ import { OCCUPANCY_TARGET } from './finance';
 
 export type ScoreDimensionId = ReportModel['score']['dimensions'][number]['id'];
 
+/**
+ * 审计 Phase 02 §2.3: the transit tier of the access dimension. Heavy rail at
+ * the door is 100; a walkable light-rail / streetcar line 80; a rapid or
+ * express bus, or heavy rail within 1.5 km, 60; two or more local bus routes
+ * 40; otherwise 20. null when nothing could be checked. The old rule knew only
+ * BART / Caltrain, so a site on the L Taraval with the 28R at the corner
+ * scored like a site with no transit at all.
+ */
+export function scoreRailAccess(a: ScoreInput['access']): number | null {
+  const lr = a.light_rail_walkable ?? null;
+  const rb = a.rapid_bus_walkable ?? null;
+  const buses = a.bus_routes_walkable ?? null;
+  if (a.walkable_rail == null && lr == null && buses == null) return null;
+  if (a.walkable_rail) return 100;
+  if (lr) return 80;
+  if (rb) return 60;
+  if (a.nearest_rail_m != null && a.nearest_rail_m <= 1_500) return 60;
+  if ((buses ?? 0) >= 2) return 40;
+  return 20;
+}
+
+/** The access driver line, Chinese; lib/iq/narrative/plain.ts carries the en / es rules for every variant. */
+export function railDriverZh(a: ScoreInput['access']): string {
+  const heavy = `重轨（BART / Caltrain）步行可达 ${a.walkable_rail == null ? '未获取' : a.walkable_rail ? '是' : '否'}`;
+  const checked = (a.light_rail_walkable ?? null) != null || (a.bus_routes_walkable ?? null) != null;
+  if (!checked) return `${heavy}；轻轨与公交未检查（站点库仅覆盖旧金山 Muni）`;
+  const lr = a.light_rail_walkable ? `是（${a.light_rail_detail ?? ''}）` : '否';
+  const rb = a.rapid_bus_walkable ? `是（${a.rapid_bus_detail ?? ''}）` : '否';
+  return `${heavy}；轻轨步行可达 ${lr}；快线公交步行可达 ${rb}；公交线路 ${a.bus_routes_walkable ?? 0} 条`;
+}
+
+/** Local-transit fields of ScoreInput.access from the model's `access.local_transit` (null → not checked). */
+export function accessFromLocalTransit(
+  lt: { coverage: 'covered' | 'outside'; routes: Array<{ name: string; kind: string; distance_m: number }> } | null | undefined,
+): Pick<ScoreInput['access'], 'light_rail_walkable' | 'light_rail_detail' | 'rapid_bus_walkable' | 'rapid_bus_detail' | 'bus_routes_walkable'> {
+  if (!lt || lt.coverage !== 'covered') return { light_rail_walkable: null, light_rail_detail: null, rapid_bus_walkable: null, rapid_bus_detail: null, bus_routes_walkable: null };
+  const detail = (rs: Array<{ name: string; distance_m: number }>) => (rs.length ? rs.map((r) => `${r.name} ${r.distance_m} m`).join('、') : null);
+  const lr = lt.routes.filter((r) => r.kind === 'light_rail' || r.kind === 'streetcar');
+  const rb = lt.routes.filter((r) => r.kind === 'rapid' || r.kind === 'express');
+  const buses = lt.routes.filter((r) => r.kind === 'rapid' || r.kind === 'express' || r.kind === 'local');
+  return { light_rail_walkable: lr.length > 0, light_rail_detail: detail(lr), rapid_bus_walkable: rb.length > 0, rapid_bus_detail: detail(rb), bus_routes_walkable: buses.length };
+}
+
 export interface ScoreInput {
   cuisine: string;
   range_class: RangeClass;
@@ -33,11 +76,20 @@ export interface ScoreInput {
     pool_ok?: boolean;
   };
   access: {
+    /** Heavy rail (BART / Caltrain) within the walk radius; null when the station table did not load. */
     walkable_rail: boolean | null;
     nearest_rail_m: number | null;
     max_aadt: number | null;
     parking: { spaces: number | null; source: 'user_input' | 'overture_estimate' | 'none' };
     transit_commute_share: number | null;
+    /** 审计 Phase 02: local transit. null / undefined = not checked (outside the Muni stop table), never "none". */
+    light_rail_walkable?: boolean | null;
+    /** e.g. "L 31 m" — the lines and their nearest-stop distances, for the driver text. */
+    light_rail_detail?: string | null;
+    rapid_bus_walkable?: boolean | null;
+    rapid_bus_detail?: string | null;
+    /** Bus routes (rapid + express + local) with a stop inside the walk radius. */
+    bus_routes_walkable?: number | null;
   };
   finance: {
     occupancy_cost_ratio: number | null;
@@ -212,13 +264,13 @@ export function scoreDimensions(input: ScoreInput): ReportModel['score']['dimens
   // 4 可达与流量
   const a = input.access;
   const sJobs = input.jobs_walk10 == null ? null : lin(input.jobs_walk10, 0, 8_000);
-  const sRail = a.walkable_rail == null ? null : a.walkable_rail ? 100 : a.nearest_rail_m != null && a.nearest_rail_m <= 1_500 ? 60 : 20;
+  const sRail = scoreRailAccess(a);
   const sAadt = a.max_aadt == null ? null : lin(a.max_aadt, 5_000, 30_000);
   const sPark = a.parking.source === 'user_input' ? (a.parking.spaces ?? 0) >= 20 ? 100 : lin(a.parking.spaces ?? 0, 0, 20) : a.parking.source === 'overture_estimate' ? 60 : 40;
   const sTransit = a.transit_commute_share == null ? null : lin(a.transit_commute_share, 0, 0.3);
   push('access_traffic', avg([sJobs, sRail, sAadt, sPark, sTransit]), [
     `walk10 岗位 ${input.jobs_walk10 ?? '未获取'}`,
-    `重轨（BART / Caltrain）步行可达 ${a.walkable_rail == null ? '未获取' : a.walkable_rail ? '是' : '否'}；轻轨与公交未检查`,
+    railDriverZh(a),
     `AADT ${a.max_aadt ?? '未获取'}`,
     `停车 ${a.parking.spaces ?? '—'}（${a.parking.source}）`,
   ]);
