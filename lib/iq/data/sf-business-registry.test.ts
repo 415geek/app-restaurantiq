@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCostLedger, createMemoryCache } from './context';
-import { addressKey, buildSfBusinessUrl, fetchSfBusinessRegistry, summarizeSiteIdentity, SF_COUNTY_FIPS } from './sf-business-registry';
+import { addressKey, buildSfBusinessUrl, fetchSfBusinessRegistry, houseKey, summarizeSiteIdentity, SF_COUNTY_FIPS } from './sf-business-registry';
 import type { FetchContext } from './types';
 
 const fixture = readFileSync(join(process.cwd(), 'qa', 'fixtures', 'datasf_business_2406_19th_ave.json'), 'utf8');
@@ -92,4 +92,22 @@ test('D14 fetch: an HTTP failure is reported as failed with the reason, never th
   assert.equal(r.status, 'failed');
   assert.match(r.coverage_note, /商户登记查询失败/);
   assert.match(r.error ?? '', /HTTP 500/);
+});
+
+test('D14 summary keeps the site\'s own house only: neighbours sharing the geocoded point (2404 / 2408 / 2409 19th Ave) are dropped, spelling variants of 2406 kept', () => {
+  const neighbours = [
+    { ttxid: 'n1', dba_name: 'Yee Ying Benevolent Association', full_business_address: '2404 19th Ave', location_start_date: '2024-01-01T00:00:00.000' },
+    { ttxid: 'n2', dba_name: 'Finest City Registration SF', full_business_address: '2409 19th Ave Ste A6', location_start_date: '2025-03-03T00:00:00.000' },
+    { ttxid: 'n3', dba_name: 'Five Animals Kung Fu Academy', full_business_address: '2408 19th Ave', location_start_date: '2013-10-01T00:00:00.000' },
+    { ttxid: 'n4', dba_name: 'Citibank, N.A.', full_business_address: '2400 19th Ave Tarav334', location_start_date: '2002-06-03T00:00:00.000' },
+    { ttxid: 'v1', dba_name: 'Variant Spelling Cafe', full_business_address: '2406 19 Th Ave', location_start_date: '2001-01-01T00:00:00.000', location_end_date: '2002-01-01T00:00:00.000' },
+  ];
+  const si = summarizeSiteIdentity([...rows, ...neighbours], '2406 19TH AVE', NOW);
+  assert.equal(si.records, 6);
+  assert.ok(!si.current.some((n) => /Yee Ying|Finest City|Five Animals|Citibank/.test(n)));
+  assert.equal(si.tenancies[0].dba, 'Variant Spelling Cafe');
+  assert.equal(houseKey('2409 19th Avenue Ste A2'), '2409|19TH');
+  assert.equal(houseKey('2406 19 Th Ave'), '2406|19TH');
+  assert.equal(houseKey('900 GRANT AVE'), '900|GRANT');
+  assert.equal(houseKey(''), null);
 });

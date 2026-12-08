@@ -146,6 +146,9 @@ const ENGINE_PHRASES: Rule[] = [
   { re: /；快线公交步行可达 是（([^）]*)）/g, en: '; rapid bus: yes ($1)', es: '; autobús rápido: sí ($1)' },
   { re: /；快线公交步行可达 否/g, en: '; rapid bus: no', es: '; autobús rápido: no' },
   { re: /；公交线路 (\d+) 条/g, en: '; $1 bus routes', es: '; $1 líneas de autobús' },
+  { re: /该地址 (\S+) 有新的商户登记（(.+?)，餐饮类），距今 (\d+) 天/g, en: 'A new food-service business was registered at this address on $1 ($2), $3 days ago', es: 'Se registró un nuevo negocio de restauración en esta dirección el $1 ($2), hace $3 días' },
+  { re: /该地址 (\S+) 有新的商户登记（(.+?)），距今 (\d+) 天/g, en: 'A new business was registered at this address on $1 ($2), $3 days ago', es: 'Se registró un nuevo negocio en esta dirección el $1 ($2), hace $3 días' },
+  { re: /若登记方不是您，该铺位可能已被承租或正在转让；这是可用性风险，不是金额损失/g, en: 'If the registrant is not you, the space may already be leased or in transfer; this is an availability risk, not a dollar loss', es: 'Si el titular no es usted, el local puede estar ya alquilado o en traspaso; es un riesgo de disponibilidad, no una pérdida en dólares' },
   { re: /登记名称不是您或您的公司/g, en: 'The registrant is not you or your company', es: 'El titular del registro no es usted ni su empresa' },
   { re: /签约前向房东核实该登记与铺位的关系（是否为前任租户的转让、是否已另租）/g, en: 'Before signing, ask the landlord how this registration relates to the space (a transfer by the previous tenant, or already re-let)', es: 'Antes de firmar, pregunte al arrendador cómo se relaciona este registro con el local (traspaso del inquilino anterior o ya realquilado)' },
   { re: /轨道站步行可达 (是|否|未获取)/g, en: (_m, v) => `Rail station within walking distance: ${yesNo(v, 'en')}`, es: (_m, v) => `Estación de tren a pie: ${yesNo(v, 'es')}` },
@@ -184,9 +187,10 @@ const ENGINE_PHRASES: Rule[] = [
   { re: /未提供 CapEx：回收期无法评估/g, en: 'Start-up investment not provided: payback cannot be assessed', es: 'Sin inversión inicial indicada: no se puede evaluar la recuperación' },
   // ---- pre-lease conditions (engines/cuisine-fit.ts text_zh)
   {
-    re: /补充实际月租后重新生成：本报告未假设任何租金，保本线不含租金(?:；按 10% 占用成本，月租上限约 \$(\S+))?/g,
-    en: (_m, cap) => `Add the actual monthly rent and regenerate: this report assumes no rent, the break-even excludes rent${cap ? `; at 10% occupancy cost the rent ceiling is about $${cap}` : ''}`,
-    es: (_m, cap) => `Añada el alquiler mensual real y vuelva a generar: este informe no asume alquiler y el equilibrio es sin renta${cap ? `; con un 10% de ocupación el tope de alquiler ronda los $${cap}` : ''}`,
+    // 审计 §3.1: the condition now quotes the registry ceiling ("按保守情景与 10% 占用成本"); the older "按 10% 占用成本" wording still appears in stored models.
+    re: /补充实际月租后重新生成：本报告未假设任何租金，保本线不含租金(?:；按(?:保守情景与 )?(\d+%) 占用成本，月租上限约 \$(\S+))?/g,
+    en: (_m, pct, cap) => `Add the actual monthly rent and regenerate: this report assumes no rent, the break-even excludes rent${cap ? `; on the conservative scenario at ${pct} occupancy cost the rent ceiling is about $${cap}` : ''}`,
+    es: (_m, pct, cap) => `Añada el alquiler mensual real y vuelva a generar: este informe no asume alquiler y el equilibrio es sin renta${cap ? `; en el escenario conservador con un ${pct} de costo de ocupación el tope de alquiler es de unos $${cap}` : ''}`,
   },
   { re: /租金需谈至 ≤ \$(\S+)\/月，使占用成本比 ≤ 10%/g, en: 'Negotiate rent to ≤ $$$1/mo so occupancy cost ≤ 10%', es: 'Negociar el alquiler a ≤ $$$1/mes para que el costo de ocupación sea ≤ 10%' },
   { re: /补充租金与面积后重新评估占用成本比/g, en: 'Provide rent and floor area to evaluate occupancy cost', es: 'Indique alquiler y superficie para evaluar el costo de ocupación' },
@@ -272,6 +276,8 @@ const ENGINE_PHRASES: Rule[] = [
   { re: /payback\(租金未提供 → 回收期隐藏\)/g, en: 'payback (rent not provided → hidden)', es: 'recuperación (sin alquiler indicado → oculta)' },
   { re: /payback\(捕获营收未超过保本线\)/g, en: 'payback (captured revenue below break-even)', es: 'recuperación (ingresos captados por debajo del equilibrio)' },
   { re: /capex\(缺 → 回收期隐藏\)/g, en: 'start-up investment (missing → payback hidden)', es: 'inversión inicial (falta → recuperación oculta)' },
+  { re: /seats\/sqft\(未提供 → 情景按模型捕获需求标定，已按门店产能封顶\)/g, en: 'seats / floor area (not provided → scenarios anchored on modelled demand, capped at store capacity)', es: 'asientos / superficie (no indicados → escenarios anclados en la demanda modelada, limitados a la capacidad del local)' },
+  { re: /seats\/sqft\(未提供 → 情景按模型捕获需求标定\)/g, en: 'seats / floor area (not provided → scenarios anchored on modelled demand)', es: 'asientos / superficie (no indicados → escenarios anclados en la demanda modelada)' },
   { re: /sqft × 对标 \$\/sf\/月/g, en: 'floor area × comp $$/sf/mo', es: 'superficie × comparables $$/sf/mes' },
   { re: /sqft × (\S+) 档位 \$(\S+)\/sf\/月/g, en: 'floor area × $1-tier $$$2/sf/mo', es: 'superficie × nivel $1 $$$2/sf/mes' },
   // ---- void reason / guard notes (engines/competitor.ts, pipeline.ts)

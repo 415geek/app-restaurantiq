@@ -105,6 +105,18 @@ export function buildSfBusinessUrl(key: string, lat: number, lng: number): strin
 
 const day = (s: string | undefined | null): string | null => (s ? s.slice(0, 10) : null);
 
+/**
+ * "2406 19th Ave" / "2406 19 Th Ave Ste A4" → "2406|19TH". The 25 m circle in
+ * the query catches spelling variants of the same house, but also the
+ * neighbours (2404, 2408, 2409 across the street share one geocoded point);
+ * only rows with the same house number and street token are the site.
+ */
+export function houseKey(address: string | null | undefined): string | null {
+  const m = /^\s*(\d+[A-Z]?)\s+(\d+)\s*(ST|ND|RD|TH)\b|^\s*(\d+[A-Z]?)\s+([A-Z0-9]+)/i.exec((address ?? '').toUpperCase().replace(/\s+/g, ' '));
+  if (!m) return null;
+  return m[1] ? `${m[1]}|${m[2]}${m[3]}` : `${m[4]}|${m[5]}`;
+}
+
 function restaurantFlag(naics: string | null, license: string | null, dba: string): boolean | null {
   if (naics && /^722/.test(naics)) return true;
   if (naics && !/^722/.test(naics) && naics.length >= 3) return false;
@@ -119,7 +131,10 @@ export function summarizeSiteIdentity(rows: RawRow[], key: string, now: Date): S
   const tenancies: Tenancy[] = [];
   let band: string | null = null;
   let dataAsOf: string | null = null;
+  const site = houseKey(key);
   for (const r of rows) {
+    // The circle match brings the neighbours along; keep the site's own house only.
+    if (site && houseKey(r.full_business_address) !== site) continue;
     const id = r.ttxid ?? `${r.dba_name}|${r.location_start_date}`;
     if (seen.has(id)) continue;
     seen.add(id);

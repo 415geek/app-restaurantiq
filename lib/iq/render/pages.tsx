@@ -53,7 +53,7 @@ import {
   SensitivityWaterfall,
   SplitBar,
   StackedRingBar,
-  Timeline,
+
   TwinBars,
 } from './charts';
 import { PALETTE, customerFacing, dataNotes, fmtDate, isWithheld, makeFormatters, nameKey, precheckReasons, probColor, ring, scoreColor, stripCitations, verdictLabel, type Formatters } from './format';
@@ -632,10 +632,12 @@ function Page2({ model, lang }: PageProps) {
   const c = ctxOf(model, lang);
   const { S, F } = c;
   const m = model;
-  const reasons = [...m.score.dimensions].sort((a, b) => b.score - a.score).slice(0, 3);
+  // A withheld edition carries the precheck panel above these; two items per panel keep the page in its box.
+  const perPanel = isWithheld(m) ? 2 : 3;
+  const reasons = [...m.score.dimensions].sort((a, b) => b.score - a.score).slice(0, perPanel);
   const probRank = { high: 0, medium: 1, low: 2 } as const;
-  const risks = [...m.risks].sort((a, b) => probRank[a.prob] - probRank[b.prob] || (b.impact_usd ?? 0) - (a.impact_usd ?? 0)).slice(0, 3);
-  const conds = m.score.conditions.slice(0, 3);
+  const risks = [...m.risks].sort((a, b) => probRank[a.prob] - probRank[b.prob] || (b.impact_usd ?? 0) - (a.impact_usd ?? 0)).slice(0, perPanel);
+  const conds = m.score.conditions.slice(0, perPanel);
   // No rent provided → break-even and coverage are ex-rent and every label says so.
   const noRent = m.finance.rent_excluded;
   const xr = noRent ? S.exRent : '';
@@ -689,10 +691,13 @@ function Page2({ model, lang }: PageProps) {
           </ul>
         </div>
       ) : null}
-      <div className="twin-wrap">
-        <h2 className="h2">{S.p2.chart}{withheld ? <> <EstimateBanner c={c} /></> : null}</h2>
-        <TwinBars breakeven={m.finance.breakeven_monthly} captured={m.demand.captured_monthly_usd} safety={m.finance.safety_monthly} lang={c.lang} exRent={noRent} />
-      </div>
+      {/* 审计 §10: a withheld edition prints no forecast chart on the summary — the demand and finance pages carry the banded estimate; here it only pushed the panels off the page. */}
+      {withheld ? null : (
+        <div className="twin-wrap">
+          <h2 className="h2">{S.p2.chart}</h2>
+          <TwinBars breakeven={m.finance.breakeven_monthly} captured={m.demand.captured_monthly_usd} safety={m.finance.safety_monthly} lang={c.lang} exRent={noRent} />
+        </div>
+      )}
       <div className="three-col">
         <div className="panel">
           <div className="panel-title">{S.p2.evidence}</div>
@@ -1891,31 +1896,36 @@ function PageRobust({ model, lang }: PageProps) {
           </table>
           <p className="table-note robust-order">{`${T.colWeights}: ${m.score.dimensions.map((d) => dimLabel(d.id)).join(' / ')}`}</p>
 
-          <h2 className="h2">{T.flipHead}</h2>
-          <table className="data-table robust-table">
-            <thead>
-              <tr>
-                <th>{T.colDriver}</th>
-                <th>{T.colGrade}</th>
-                <th className="num">{T.colCurrent}</th>
-                <th>{T.colDown}</th>
-                <th>{T.colUp}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.drivers.map((d) => (
-                <tr key={d.id}>
-                  <th>{T.driver[d.id]}</th>
-                  <td>
-                    <span className="robust-grade">{T.grade[d.grade]}</span>
-                  </td>
-                  <td className="num">{d.current == null ? S.na : F.usd(d.current)}</td>
-                  <td className="flip">{flipCell(d, 'down')}</td>
-                  <td className="flip">{flipCell(d, 'up')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* 审计 §10: with the verdict capped by completeness every flip cell reads "capped"; the table says nothing a withheld edition has not already said, and it pushed the page over. */}
+          {isWithheld(m) ? null : (
+            <>
+              <h2 className="h2">{T.flipHead}</h2>
+              <table className="data-table robust-table">
+                <thead>
+                  <tr>
+                    <th>{T.colDriver}</th>
+                    <th>{T.colGrade}</th>
+                    <th className="num">{T.colCurrent}</th>
+                    <th>{T.colDown}</th>
+                    <th>{T.colUp}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.drivers.map((d) => (
+                    <tr key={d.id}>
+                      <th>{T.driver[d.id]}</th>
+                      <td>
+                        <span className="robust-grade">{T.grade[d.grade]}</span>
+                      </td>
+                      <td className="num">{d.current == null ? S.na : F.usd(d.current)}</td>
+                      <td className="flip">{flipCell(d, 'down')}</td>
+                      <td className="flip">{flipCell(d, 'up')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
 
           {r.stress.length > 0 ? (
             <>
@@ -2002,20 +2012,6 @@ function Page13({ model, lang }: PageProps) {
                 </span>
               </li>
             ))}
-            {/* §4.6 (P1-c): a risk with no derivable amount is settled here in words rather than shown as a $0 table row. */}
-            {noAmountRisks.map((r) => (
-              <li key={`r${r.id}`} className="risk-item">
-                <span className="box" />
-                <span>
-                  <strong>{S.p13.riskNoAmount}</strong>{' '}
-                  {fill(S.p13.riskNoAmountLine, {
-                    risk: c.field(r.risk_zh, r.risk_en),
-                    reason: c.field(r.unquantified_zh, r.unquantified_en),
-                    hedge: c.t(r.hedge),
-                  })}
-                </span>
-              </li>
-            ))}
             {checklistItems === 0 ? (
               <li>
                 <span className="box" />
@@ -2034,10 +2030,39 @@ function Page13({ model, lang }: PageProps) {
               </li>
             ))}
           </ul>
+          {/* §4.6 (P1-c): a risk with no derivable amount is settled here in words rather than shown as a $0 table row.
+              It sits under the lease documents (the short column) so a long checklist no longer pushes the 90-day plan off the page. */}
+          {noAmountRisks.length ? (
+            <ul className="check-list boxes risk-list">
+              {noAmountRisks.map((r) => (
+                <li key={`r${r.id}`} className="risk-item">
+                  <span className="box" />
+                  <span>
+                    <strong>{S.p13.riskNoAmount}</strong>{' '}
+                    {/* More than three such risks: the risk and what to do, without the "why no amount" clause, so the page keeps its box. */}
+                    {fill(noAmountRisks.length > 3 ? S.p13.riskNoAmountShort : S.p13.riskNoAmountLine, {
+                      risk: c.field(r.risk_zh, r.risk_en),
+                      reason: c.field(r.unquantified_zh, r.unquantified_en),
+                      hedge: c.t(r.hedge),
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       </div>
       <h2 className="h2">{S.p13.plan}</h2>
-      <Timeline steps={S.p13.steps} lang={c.lang} dense={checklistItems > 5} />
+      {/* The plan as a two-column list (the drawn timeline took a third of the page and overflowed whenever the checklist carried risks). */}
+      <ol className="plan-grid" data-items={checklistItems}>
+        {S.p13.steps.map((s, i) => (
+          <li key={`${s.day}-${i}`}>
+            <span className="step-no">{i + 1}</span>
+            <span className="step-day">{s.day}</span>
+            <span className="step-label">{s.label}</span>
+          </li>
+        ))}
+      </ol>
     </PageShell>
   );
 }
@@ -2063,7 +2088,6 @@ function Page14({ model, lang }: PageProps) {
           <tr>
             <th>{S.p14.source}</th>
             <th>{S.p14.content}</th>
-            <th>{S.p14.updated}</th>
             <th>{S.p14.provider}</th>
             <th>{S.p14.license}</th>
           </tr>
@@ -2079,7 +2103,6 @@ function Page14({ model, lang }: PageProps) {
                 <Cell className="wrap" na={S.na}>
                   <span className="clamp2">{g?.content ?? (c.t(s.coverage_note) || S.na)}</span>
                 </Cell>
-                <Cell na={S.na}>{fmtDate(s.fetched_at)}</Cell>
                 <Cell className="wrap" na={S.na}>
                   <span className="clamp2">{g?.org ?? s.source}</span>
                 </Cell>
@@ -2091,12 +2114,18 @@ function Page14({ model, lang }: PageProps) {
           })}
         </tbody>
       </table>
-      {notes.length ? (
-        <p className="data-notes">
-          <span className="data-notes-title">{S.p14.notes}</span>
-          {notes.map((n, i) => `${i + 1}. ${n}`).join(zh ? '　' : '  ')}
-        </p>
-      ) : null}
+      {/* One fetch date for the whole run (every source row carried the same day), so it reads once here instead of as a table column. */}
+      <p className="data-notes">
+        <span className="data-notes-title">{S.p14.updated}</span>
+        {fmtDate(m.sources.map((s) => s.fetched_at).sort().at(-1) ?? m.meta.generated_at)}
+        {notes.length ? (
+          <>
+            {zh ? '　' : '  '}
+            <span className="data-notes-title">{S.p14.notes}</span>
+            {notes.map((n, i) => `${i + 1}. ${n}`).join(zh ? '　' : '  ')}
+          </>
+        ) : null}
+      </p>
       <div className="two-col sources-panels">
         <div className="panel">
           <div className="panel-title">{S.p14.method}</div>
@@ -2128,7 +2157,8 @@ function Page14({ model, lang }: PageProps) {
       </div>
       <p className="disclaimer">
         {S.p14.disclaimer}
-        {m.meta.tier === 'precheck' ? fill(S.p14.precheck, { reasons: precheck.length ? (zh ? `（${precheck.join(sep)}）` : ` (${precheck.join(sep)})`) : '' }) : ''}
+        {/* The reasons themselves are on the cover, the summary and the closing page; the disclaimer only states the edition. */}
+        {m.meta.tier === 'precheck' ? fill(S.p14.precheck, { reasons: '' }) : ''}
       </p>
     </PageShell>
   );
@@ -2204,7 +2234,8 @@ function Page15({ model, lang }: PageProps) {
               <li>
                 <span className="box" />
                 <span>
-                  <strong>{S.p15.fillInputs}</strong> {missing.map(c.t).join(zh ? '、' : ', ')} {S.p15.seePage13}
+                  {/* The full list is the page-15 checklist; here the first four and a count keep the closing page in its box. */}
+                  <strong>{S.p15.fillInputs}</strong> {(missing.length > 4 ? [...missing.slice(0, 4).map(c.t), `+${missing.length - 4}`] : missing.map(c.t)).join(zh ? '、' : ', ')} {S.p15.seePage13}
                 </span>
               </li>
             ) : null}
@@ -2228,10 +2259,16 @@ function Page15({ model, lang }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {alts.length === 0 || withheld ? (
+              {withheld ? (
+                <tr>
+                  <td colSpan={4} className="wrap">
+                    {S.withheld.alts}
+                  </td>
+                </tr>
+              ) : alts.length === 0 ? (
                 <tr>
                   <Cell num na={S.na}>—</Cell>
-                  <Cell na={S.na}>{withheld ? S.withheld.alts : S.na}</Cell>
+                  <Cell na={S.na}>{S.na}</Cell>
                   <Cell num na={S.na}>{S.na}</Cell>
                   <Cell na={S.na}>{S.na}</Cell>
                 </tr>

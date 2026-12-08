@@ -507,12 +507,11 @@ strong {
 .sources-table td {
   padding: 2pt 3pt;
 }
-/* data lineage: 数据源 / 内容 / 更新日期 / 来源机构 / 许可 */
-.lineage-table th:nth-child(1) { width: 14%; }
-.lineage-table th:nth-child(2) { width: 34%; }
-.lineage-table th:nth-child(3) { width: 11%; }
-.lineage-table th:nth-child(4) { width: 24%; }
-.lineage-table th:nth-child(5) { width: 17%; }
+/* data lineage: 数据源 / 内容 / 来源机构 / 许可 (the fetch date is one date for the whole run and sits in the notes line) */
+.lineage-table th:nth-child(1) { width: 15%; }
+.lineage-table th:nth-child(2) { width: 42%; }
+.lineage-table th:nth-child(3) { width: 25%; }
+.lineage-table th:nth-child(4) { width: 18%; }
 .sources-table thead th {
   font-size: 7.5pt;
 }
@@ -520,8 +519,8 @@ strong {
   padding: 1.5pt 3pt;
 }
 .data-notes {
-  font-size: 7pt;
-  line-height: 1.35;
+  font-size: 6.8pt;
+  line-height: 1.32;
   color: var(--muted);
   margin: 0 0 5pt;
   padding: 3pt 7pt;
@@ -666,9 +665,9 @@ strong {
    amount (they are not shown as blank rows on the register page). Those lines are the
    longest on the page, so they set in the footnote size and the panel keeps its box. */
 .check-list li.risk-item {
-  font-size: 8.5pt;
-  line-height: 1.35;
-  padding: 2.5pt 0;
+  font-size: 8pt;
+  line-height: 1.32;
+  padding: 2pt 0;
 }
 .check-list li.risk-item .box {
   margin-top: 2pt;
@@ -882,7 +881,8 @@ strong {
   display: block;
   width: 100%;
   height: 100%;
-  max-height: 118mm;
+  /* The schematic fallback map must not be taller than the static thumbnail (640 × 360) it stands in for. */
+  max-height: 76mm;
 }
 .cover-map-caption {
   font-size: 8.5pt;
@@ -1241,7 +1241,20 @@ strong {
 }
 .report[data-lang='en'] .page[data-page-id='page_13'] .check-list,
 .report[data-lang='es'] .page[data-page-id='page_13'] .check-list {
-  font-size: 8.5pt;
+  font-size: 8pt;
+}
+.report[data-lang='en'] .page[data-page-id='page_13'] .check-list li,
+.report[data-lang='es'] .page[data-page-id='page_13'] .check-list li {
+  padding: 2pt 0;
+}
+.report[data-lang='en'] .withheld-panel,
+.report[data-lang='es'] .withheld-panel {
+  padding: 5pt 8pt;
+  margin-bottom: 6pt;
+}
+/* Page 6 draws the cluster curve under a ten-row table; the curve keeps its width but not its full height. */
+.page[data-page-id='page_6'] .page-body svg[viewBox] {
+  max-height: 160px;
 }
 .report[data-lang='en'] .map-facts .key-label,
 .report[data-lang='es'] .map-facts .key-label {
@@ -1272,11 +1285,125 @@ strong {
 }
 .report[data-lang='en'] .final-conclusion,
 .report[data-lang='es'] .final-conclusion {
-  font-size: 9.5pt;
+  font-size: 9pt;
 }
 .report[data-lang='en'] .next-steps,
 .report[data-lang='es'] .next-steps {
+  font-size: 7.8pt;
+}
+.report[data-lang='en'] .next-steps li,
+.report[data-lang='es'] .next-steps li {
+  padding: 4pt 6pt;
+}
+.sources-panels .panel {
+  padding: 4pt 6pt;
+}
+/* The robustness page's evidence ladder and tables run long in English / Spanish; one step down keeps the page's box. */
+.report[data-lang='en'] .robust-evidence,
+.report[data-lang='es'] .robust-evidence {
+  font-size: 8pt;
+  gap: 2pt 7pt;
+}
+.report[data-lang='en'] .robust-table,
+.report[data-lang='es'] .robust-table {
+  font-size: 8pt;
+}
+.report[data-lang='en'] .robust-lead p,
+.report[data-lang='es'] .robust-lead p,
+.report[data-lang='en'] .withheld-panel p,
+.report[data-lang='es'] .withheld-panel p {
+  font-size: 8.3pt;
+  line-height: 1.3;
+}
+.report[data-lang='en'] .value-block,
+.report[data-lang='es'] .value-block {
   font-size: 8.5pt;
+}
+.report[data-lang='en'] .page[data-page-id='page_2'] .three-col,
+.report[data-lang='es'] .page[data-page-id='page_2'] .three-col,
+.report[data-lang='en'] .page[data-page-id='page_2'] .three-col .tight-list,
+.report[data-lang='es'] .page[data-page-id='page_2'] .three-col .tight-list {
+  font-size: 8pt;
+  line-height: 1.25;
+}
+/* The trade-area page gained the transit line; the Latin editions give the hero map a few millimetres back. */
+.report[data-lang='en'] .page[data-page-id='page_3'] .map-wrap svg,
+.report[data-lang='es'] .page[data-page-id='page_3'] .map-wrap svg,
+.report[data-lang='en'] .page[data-page-id='page_3'] .map-wrap img,
+.report[data-lang='es'] .page[data-page-id='page_3'] .map-wrap img {
+  max-height: 96mm;
+  object-fit: cover;
+}
+.report[data-lang='en'] .page[data-page-id='page_5'] .table-note,
+.report[data-lang='es'] .page[data-page-id='page_5'] .table-note {
+  font-size: 7.3pt;
+  line-height: 1.3;
+}
+.report[data-lang='en'] .page[data-page-id='page_5'] .data-table,
+.report[data-lang='es'] .page[data-page-id='page_5'] .data-table {
+  font-size: 8pt;
+}
+.report[data-lang='en'] .sources-table,
+.report[data-lang='es'] .sources-table {
+  font-size: 6.5pt;
+}
+.report[data-lang='en'] .page[data-page-id='page_15'] .check-list,
+.report[data-lang='es'] .page[data-page-id='page_15'] .check-list {
+  font-size: 8.3pt;
+}
+.report[data-lang='en'] .page[data-page-id='page_15'] .data-table,
+.report[data-lang='es'] .page[data-page-id='page_15'] .data-table {
+  font-size: 8pt;
+}
+.report[data-lang='en'] .robust-kpis,
+.report[data-lang='es'] .robust-kpis {
+  font-size: 8.5pt;
+}
+/* Pre-lease checklist: the 90-day plan as a two-column list when the checklist is long. */
+.plan-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3pt 12pt;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+.plan-grid li {
+  display: grid;
+  grid-template-columns: 14px 44px 1fr;
+  gap: 5pt;
+  align-items: start;
+}
+.plan-grid .step-no {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 7pt;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.plan-grid .step-day {
+  color: var(--muted);
+  font-weight: 600;
+  font-family: var(--font-latin);
+  font-size: 8.5pt;
+}
+.report[data-lang='en'] .plan-grid,
+.report[data-lang='es'] .plan-grid {
+  font-size: 8.3pt;
+}
+/* Pre-lease checklist: the unquantified risks sit under the lease documents (the short column). */
+.page[data-page-id='page_13'] .risk-list {
+  margin-top: 7pt;
+  padding-top: 6pt;
+  border-top: 1px solid var(--rule);
 }
 .report[data-lang='en'] .comp-facts,
 .report[data-lang='es'] .comp-facts {
@@ -1544,4 +1671,31 @@ strong {
 }
 .robust-kpis p {
   margin: 0 0 1.5pt;
+}
+
+/* Spanish sets the widest; the dense pages take one more step down there only. */
+.report[data-lang='es'] .page[data-page-id='page_6'] .data-table {
+  font-size: 7.5pt;
+}
+.report[data-lang='es'] .page[data-page-id='page_6'] .table-note {
+  font-size: 7pt;
+}
+.report[data-lang='es'] .page[data-page-id='page_13'] .check-list {
+  font-size: 7.6pt;
+}
+.report[data-lang='es'] .page[data-page-id='page_13'] .check-list li.risk-item {
+  font-size: 7.2pt;
+}
+.report[data-lang='es'] .sources-panels .tight-list.small,
+.report[data-lang='es'] .params-line {
+  font-size: 6.6pt;
+}
+.report[data-lang='es'] .data-notes {
+  font-size: 6.4pt;
+}
+.report[data-lang='es'] .disclaimer {
+  font-size: 7pt;
+}
+.report[data-lang='es'] .next-steps {
+  font-size: 7.6pt;
 }

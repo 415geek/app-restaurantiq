@@ -90,6 +90,9 @@ export function dataNotes(m: ReportModel, lang: Locale): string[] {
     if (d.startsWith('overture_not_loaded_google_only')) {
       const n = d.split(':')[1];
       notes.push(fill(D.googleOnly, { n: n ?? '—' }));
+    } else if (d.startsWith('concept_unconfirmed')) {
+      // The degradation id names the concept; the customer sees the report's own concept label.
+      notes.push(fill(D.conceptUnconfirmed, { concept: lang === 'zh' ? m.input.cuisine_label_zh : (m.input.cuisine_label_en ?? m.input.cuisine) }));
     } else notes.push(plainText(d, lang));
   }
   return [...new Set(notes)];
@@ -115,13 +118,17 @@ export function customerFacing(note: string, lang: Locale): string {
     .replace(/[（(]PERMISSION_DENIED[^）)]*[）)]/g, '')
     .replace(/\bD5 iq_poi 未加载/g, lang === 'zh' ? '餐饮门店底图未加载' : lang === 'es' ? 'la base de locales no está cargada' : 'the restaurant POI base is not loaded')
     .replace(/\bD6 Google Places 调用失败/g, lang === 'zh' ? '地图平台门店数据未获取' : lang === 'es' ? 'los datos de locales del mapa no se obtuvieron' : 'map-platform place data was not retrieved')
+    .replace(/：?评分类指标标[「"]?(未获取|n\/[ad])[」"]?/g, lang === 'zh' ? '：评分类指标标「未获取」' : lang === 'es' ? ': los indicadores de valoración quedan "n/d"' : ': rating-based indicators read "n/a"')
     .replace(/\bD\d+\s*/g, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/[：:]\s*(?=[；;。]|$)/g, '')
     .trim();
-  t = t.replace(/^竞品守卫：/, '竞品数据异常：').replace(/^竞品源不可用：/, lang === 'zh' ? '竞品数据源不可用：' : lang === 'es' ? 'Fuentes de competidores no disponibles: ' : 'Competitor sources unavailable: ');
+  t = t.replace(/^竞品守卫：/, '竞品数据异常：').replace(/竞品源不可用：/g, lang === 'zh' ? '竞品数据源不可用：' : lang === 'es' ? 'Fuentes de competidores no disponibles: ' : 'Competitor sources unavailable: ');
   return plainText(t, lang);
 }
+
+/** Prefixes that wrap the same underlying reason (the integrity guard restates the source failure). */
+const REASON_PREFIX_RE = /^(竞品数据异常：|Competitor data anomaly: |Anomalía en datos de competidores: )/;
 
 export function precheckReasons(m: ReportModel, lang: Locale): string[] {
   const S = strings(lang);
@@ -136,7 +143,14 @@ export function precheckReasons(m: ReportModel, lang: Locale): string[] {
     }
     out.push(customerFacing(t, lang));
   }
-  return [...new Set(out)];
+  // 审计 §7: the guard's restatement of a source failure is the same reason twice; keep the first wording.
+  const seen = new Set<string>();
+  return out.filter((x) => {
+    const key = x.replace(REASON_PREFIX_RE, '').trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** 审计 §10 publishing gate: a precheck edition (or no verdict) withholds every number the evidence cannot carry. */

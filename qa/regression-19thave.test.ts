@@ -49,7 +49,9 @@ test('Verdict — a precheck edition withholds score, forecast, ceiling and alte
   for (const lang of ['zh', 'en', 'es'] as const) {
     const html = render(m, lang);
     assert.ok((html.match(/withheld-panel/g) ?? []).length >= 4, `${lang}: summary, rent, alternatives and robustness pages carry the withheld panel`);
-    assert.ok((html.match(/estimate-banner/g) ?? []).length >= 3, `${lang}: demand and finance pages are banded as estimates`);
+    // The summary prints no forecast chart on a withheld edition (layout pass 2026-12-08); the demand and finance pages keep their bands.
+    assert.ok((html.match(/estimate-banner/g) ?? []).length >= 2, `${lang}: demand and finance pages are banded as estimates`);
+    assert.ok(!/twin-wrap/.test(html.slice(html.indexOf('data-page-id="page_2"'), html.indexOf('data-page-id="page_3"'))), `${lang}: no break-even chart on the withheld summary`);
     assert.ok(!html.includes('75.6 / 100'), `${lang}: the overall score is not printed on the cover`);
     assert.ok(!/月租上限约 \$|rent ceiling is about \$|tope de alquiler es de unos \$/.test(html), `${lang}: no rent-ceiling figure is published on a withheld edition`);
   }
