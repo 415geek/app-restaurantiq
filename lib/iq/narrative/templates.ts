@@ -501,7 +501,7 @@ function templateZh(m: ReportModel, page: PageId): Narrative {
     case 'page_9':
       return {
         title: cov == null ? '需求测算缺少输入' : `预计每月能拿到 ${fmtUsd(m.demand.captured_monthly_usd)}，是保本线${xr}的 ${fmtPct(cov)}`,
-        body: `预计捕获月需求 ${fmtUsd(m.demand.captured_monthly_usd)} [src:demand.captured_monthly_usd]（午市 ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd]，晚市 ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]），每天 ${fmtInt(m.demand.captured_covers_day)} 单 [src:demand.captured_covers_day]；参与分流的竞品 ${m.demand.huff.competitor_set} 家 [src:demand.huff.competitor_set]。`,
+        body: `预计捕获月需求 ${fmtUsd(m.demand.captured_monthly_usd)} [src:demand.captured_monthly_usd]${m.demand.captured_range_monthly_usd ? `，估算区间 ${fmtUsd(m.demand.captured_range_monthly_usd[0])}–${fmtUsd(m.demand.captured_range_monthly_usd[1])} [src:demand.captured_range_monthly_usd]` : ''}（午市 ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd]，晚市 ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]），每天 ${fmtInt(m.demand.captured_covers_day)} 单 [src:demand.captured_covers_day]；参与分流的竞品 ${m.demand.huff.competitor_set} 家 [src:demand.huff.competitor_set]。`,
         refs: ['demand.captured_monthly_usd', 'demand.lunch_usd', 'demand.dinner_usd', 'demand.captured_covers_day', 'demand.huff.competitor_set'],
       };
     case 'page_10': {
@@ -718,7 +718,7 @@ function templateEn(m: ReportModel, page: PageId): Narrative {
     case 'page_9':
       return {
         title: cov == null ? 'Demand estimate is missing inputs' : `Expected capture ${fmtUsd(m.demand.captured_monthly_usd)} a month, ${fmtPct(cov)} of break-even${xr}`,
-        body: `Expected captured demand ${fmtUsd(m.demand.captured_monthly_usd)} a month [src:demand.captured_monthly_usd] (lunch ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd], dinner ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]), ${fmtInt(m.demand.captured_covers_day)} orders a day [src:demand.captured_covers_day]; ${m.demand.huff.competitor_set} competitors share the pool [src:demand.huff.competitor_set].`,
+        body: `Expected captured demand ${fmtUsd(m.demand.captured_monthly_usd)} a month [src:demand.captured_monthly_usd]${m.demand.captured_range_monthly_usd ? `, estimate band ${fmtUsd(m.demand.captured_range_monthly_usd[0])}–${fmtUsd(m.demand.captured_range_monthly_usd[1])} [src:demand.captured_range_monthly_usd]` : ''} (lunch ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd], dinner ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]), ${fmtInt(m.demand.captured_covers_day)} orders a day [src:demand.captured_covers_day]; ${m.demand.huff.competitor_set} competitors share the pool [src:demand.huff.competitor_set].`,
         refs: ['demand.captured_monthly_usd', 'demand.lunch_usd', 'demand.dinner_usd', 'demand.captured_covers_day', 'demand.huff.competitor_set'],
       };
     case 'page_10': {
@@ -930,7 +930,7 @@ function templateEs(m: ReportModel, page: PageId): Narrative {
     case 'page_9':
       return {
         title: cov == null ? 'A la estimación de demanda le faltan datos' : `Captura prevista ${fmtUsd(m.demand.captured_monthly_usd)} al mes, el ${fmtPct(cov)} del equilibrio${xr}`,
-        body: `Demanda captada prevista ${fmtUsd(m.demand.captured_monthly_usd)} al mes [src:demand.captured_monthly_usd] (almuerzo ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd], cena ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]), ${fmtInt(m.demand.captured_covers_day)} pedidos al día [src:demand.captured_covers_day]; ${m.demand.huff.competitor_set} competidores se reparten la demanda [src:demand.huff.competitor_set].`,
+        body: `Demanda captada prevista ${fmtUsd(m.demand.captured_monthly_usd)} al mes [src:demand.captured_monthly_usd]${m.demand.captured_range_monthly_usd ? `, banda de estimación ${fmtUsd(m.demand.captured_range_monthly_usd[0])}–${fmtUsd(m.demand.captured_range_monthly_usd[1])} [src:demand.captured_range_monthly_usd]` : ''} (almuerzo ${fmtUsd(m.demand.lunch_usd)} [src:demand.lunch_usd], cena ${fmtUsd(m.demand.dinner_usd)} [src:demand.dinner_usd]), ${fmtInt(m.demand.captured_covers_day)} pedidos al día [src:demand.captured_covers_day]; ${m.demand.huff.competitor_set} competidores se reparten la demanda [src:demand.huff.competitor_set].`,
         refs: ['demand.captured_monthly_usd', 'demand.lunch_usd', 'demand.dinner_usd', 'demand.captured_covers_day', 'demand.huff.competitor_set'],
       };
     case 'page_10': {

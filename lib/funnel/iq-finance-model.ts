@@ -32,10 +32,7 @@ import {
   costTierFor,
   fixedCostScaleForArchetype,
   headcountFor,
-  hoursPerFteMonth,
-  laborLoadFactor,
-  laborMonthlyUsd,
-  wageUsdPerHour,
+  staffingFor,
   type ArchetypeId,
   type CostTier,
 } from '@/lib/iq/conclusion/cost-scale';
@@ -449,16 +446,16 @@ function resolveRent(marketData: Record<string, unknown> | null | undefined): {
 /*                              Labor calc                                   */
 /* ------------------------------------------------------------------------ */
 
-/** Labor from the shared formula — the same one lib/iq/engines/finance.ts calls. */
+/** Labor from the shared staffing plan — the same function lib/iq/engines/finance.ts calls (审计整改 P0). */
 function resolveLabor(
   archetype: CuisineArchetype,
   tierResult: ReturnType<typeof resolveCostTier>,
+  sqft: number | null,
 ): { monthly_labor_usd: number; hourly_blended: number; evidence: string } {
-  const hourly = wageUsdPerHour(tierResult.tier);
-  const hours = hoursPerFteMonth();
-  const load = laborLoadFactor();
-  const evidence = `${archetype.headcount} FTE × $${hourly}/hr × ${hours} hrs/mo × ${load}× payroll load (cost_scale tier ${tierResult.tier}, ${tierResult.source_label})`;
-  return { monthly_labor_usd: laborMonthlyUsd(archetype.headcount, tierResult.tier), hourly_blended: hourly, evidence };
+  const s = staffingFor(archetype.id, tierResult.tier, { sqft, days_open: getDefaults().finance.days_open_per_month, fte_cap: archetype.headcount });
+  const basis = s.min_crew_bound ? `minimum crew (${s.hours_open_per_day} h/day open)` : `${s.orders_day} orders/day ÷ ${s.orders_per_labor_hour} per labour hour`;
+  const evidence = `${s.headcount_fte} FTE (${s.positions.map((p) => `${p.role} ${p.fte}`).join(', ')}) sized on ${basis}${s.capped ? `, capped at ${s.fte_cap} FTE` : ''} × $${s.wage_usd_per_hour}/hr × ${s.load_factor}× payroll load (cost_scale tier ${tierResult.tier}, ${tierResult.source_label})`;
+  return { monthly_labor_usd: s.monthly_usd, hourly_blended: s.wage_usd_per_hour, evidence };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -477,7 +474,7 @@ export function computeFinanceModel(input: FinanceModelInputs): DeterministicFin
   const { archetype, reason_en, reason_zh } = detectArchetype(businessType);
   const tierResult = resolveCostTier(marketData);
   const rent = resolveRent(marketData);
-  const labor = resolveLabor(archetype, tierResult);
+  const labor = resolveLabor(archetype, tierResult, pickUserInputs(marketData).sqft);
 
   // The five non-rent fixed rows — from the ONE cost_scale table.
   const scale = fixedCostScaleForArchetype(archetype.id, tierResult.tier);

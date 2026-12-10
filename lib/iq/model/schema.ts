@@ -125,6 +125,8 @@ export const competitorCountsSchema = z.object({
   l3: z.number(),
   anchors: z.number(),
   by_source: z.object({ google: z.number(), yelp: z.number(), foursquare: z.number() }),
+  /** 审计整改 P0: direct + same-category stores inside the primary ring — the numerator of the density row. */
+  primary_ring: nullableNum.optional(),
 });
 export type CompetitorCounts = z.infer<typeof competitorCountsSchema>;
 
@@ -404,6 +406,13 @@ const reportModelShape = z.object({
   }).transform((c) => ({ ...c, counts: c.counts ?? backfillCounts(c) })),
   demand: z.object({
     captured_monthly_usd: nullableNum,
+    /**
+     * 审计整改 P0 (2026-12-10): the capture is an estimate, so it carries its band —
+     * the same Huff model re-run with the distance-decay exponent ±0.5 (the
+     * least certain parameter), aligned to the same coverage. [low, high].
+     */
+    captured_range_monthly_usd: z.tuple([z.number(), z.number()]).nullable().default(null),
+    captured_range_method: z.string().nullable().default(null),
     captured_covers_day: nullableNum,
     /** 午市 daypart total (resident 午市 slice + the walk10 workplace pool). */
     lunch_usd: nullableNum,
@@ -515,6 +524,35 @@ const reportModelShape = z.object({
       misc: nullableNum,
       total: nullableNum,
     }),
+    /**
+     * 审计整改 P0 (2026-12-10): how the labour line was built — minimum crew vs
+     * expected volume, positions, wage, load. Null on models stored before it.
+     */
+    labor_detail: z
+      .object({
+        archetype: z.string(),
+        tier: z.string(),
+        sqft: z.number(),
+        sqft_source: z.enum(['user_input', 'archetype_default']),
+        seats: z.number(),
+        hours_open_per_day: z.number(),
+        days_open: z.number(),
+        orders_day: z.number(),
+        orders_per_labor_hour: z.number(),
+        min_crew_hours_month: z.number(),
+        volume_hours_month: z.number(),
+        min_crew_bound: z.boolean(),
+        capped: z.boolean(),
+        fte_cap: z.number(),
+        positions: z.array(z.object({ role: z.enum(['kitchen', 'front', 'manager']), fte: z.number(), hours_month: z.number(), hourly_usd: z.number(), monthly_usd: z.number() })),
+        hours_month: z.number(),
+        headcount_fte: z.number(),
+        wage_usd_per_hour: z.number(),
+        load_factor: z.number(),
+        monthly_usd: z.number(),
+      })
+      .nullable()
+      .default(null),
     /** 'user_input' when the customer gave a monthly rent, 'not_provided' otherwise (rent is never estimated). */
     rent_source: z.string(),
     /** True when no rent was provided: fixed_cost.total, break-even, safety line, vs_breakeven and coverage EXCLUDE rent. */

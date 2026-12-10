@@ -703,6 +703,7 @@ export function computeCompetitors(input: CompetitorEngineInput): CompetitorEngi
     l3: l3m.length,
     anchors: 0,
     by_source: { google: countedMerged.filter((m) => m.ids.google != null).length, yelp: countedMerged.filter((m) => m.ids.yelp != null).length, foursquare: 0 },
+    primary_ring: l1d10.length + l2d10.length,
   };
 
   return {
@@ -726,7 +727,8 @@ export function computeCompetitors(input: CompetitorEngineInput): CompetitorEngi
     cluster_score,
     benchmark_revenue_band,
     void: { is_void, reason, density_vs_hub_median, conditions: { chinese_pop_ok, density_ok, l2_ok } },
-    metro_sub_cuisine_total: input.metro_sub_cuisine_total,
+    // 审计整改 P0: the metro figure comes from rule labels on the base map, a lower bound; it can never read below the direct competitors actually found.
+    metro_sub_cuisine_total: input.metro_sub_cuisine_total == null ? null : Math.max(input.metro_sub_cuisine_total, l1.length),
     category_gap: gap.category_gap,
     also_selling: gap.also_selling,
     also_selling_unknown_count: gap.also_selling_unknown_count,

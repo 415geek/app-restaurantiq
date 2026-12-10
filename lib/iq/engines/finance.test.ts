@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { staffingFor } from '@/lib/iq/conclusion/cost-scale';
 import { archetypeFor, computeFinance, rentForOccupancyTarget, scenarioRevenue, type FinanceInput } from './finance';
 import { computeFinanceModel } from '@/lib/funnel/iq-finance-model';
 
@@ -118,7 +119,10 @@ test('§4.1: headcount, ticket, delivery share and dayparts come from the taxono
   assert.equal(eggArch.ticket_in, 10);
   assert.equal(eggArch.delivery_ratio, 0.75);
   assert.equal(eggArch.daypart_profile, 'morning_afternoon');
-  assert.equal(egg.fixed_cost.labor, Math.round(4 * 22 * 173 * 1.18), 'labor = 4 FTE at the HCOL wage');
+  // 审计整改 P0: labour is a staffing plan capped at the archetype headcount, never the flat headcount.
+  assert.equal(egg.fixed_cost.labor, staffingFor(eggArch.id, 'hcol', { sqft: 600, days_open: 30, fte_cap: 4 }).monthly_usd, 'labor = the shared staffing plan at the HCOL wage');
+  assert.ok(egg.fixed_cost.labor! <= Math.round(4 * 22 * 173 * 1.18), 'never more than the 4 FTE full house');
+  assert.equal(egg.labor_detail?.fte_cap, 4);
   assert.equal(egg.scenarios[1].ticket_in, 10);
   assert.equal(egg.scenarios[1].delivery_ratio, 0.75);
   assert.ok(egg.inputs_missing.includes('delivery_ratio(取业态默认 75%)'));
@@ -126,13 +130,17 @@ test('§4.1: headcount, ticket, delivery share and dayparts come from the taxono
   assert.equal(hp.headcount, 10);
   assert.equal(hp.ticket_in, 35);
   assert.equal(hp.daypart_profile, 'dinner');
-  assert.equal(computeFinance({ ...millbrae, cuisine: 'hot_pot', ticket_in: null }).fixed_cost.labor, Math.round(10 * 22 * 173 * 1.18));
+  const hpFin = computeFinance({ ...millbrae, cuisine: 'hot_pot', ticket_in: null });
+  assert.equal(hpFin.fixed_cost.labor, staffingFor(hp.id, 'hcol', { sqft: millbrae.sqft, days_open: 30, fte_cap: 10 }).monthly_usd);
+  assert.ok(hpFin.fixed_cost.labor! <= Math.round(10 * 22 * 173 * 1.18));
   // The hunan numbers are the legacy ones (12 FTE, 25 % delivery, $24 ticket).
   const hunan = archetypeFor('hunan');
   assert.equal(hunan.headcount, 12);
   assert.equal(hunan.delivery_ratio, 0.25);
   const h = computeFinance({ ...millbrae, ticket_in: null, delivery_ratio: null });
-  assert.equal(h.fixed_cost.labor, Math.round(12 * 22 * 173 * 1.18));
+  assert.equal(h.fixed_cost.labor, staffingFor(hunan.id, 'hcol', { sqft: millbrae.sqft, days_open: 30, fte_cap: 12 }).monthly_usd);
+  assert.ok(h.fixed_cost.labor! <= Math.round(12 * 22 * 173 * 1.18));
+  assert.ok(h.labor_detail && h.labor_detail.positions.length >= 2 && h.labor_detail.monthly_usd === h.fixed_cost.labor, 'the staffing plan is on the model and reconciles with the labour line');
   assert.equal(h.scenarios[1].ticket_in, 24);
   assert.equal(h.scenarios[1].delivery_ratio, 0.25);
   assert.ok(h.inputs_missing.includes('delivery_ratio(默认 25%)'));

@@ -50,6 +50,21 @@ export const defaultsSchema = z.object({
     labor: z.object({ hours_per_fte_month: z.number(), load_factor: z.number() }),
     split: z.object({ utilities: z.number(), insurance: z.number(), pos: z.number(), marketing: z.number() }),
     concepts: z.record(z.string(), z.object({ other_fixed_usd: z.number(), headcount: z.number() })),
+    /** 审计整改 P0 (2026-12-10): staffing benchmarks per archetype — minimum crew, productivity, capacity. */
+    staffing: z.record(
+      z.string(),
+      z.object({
+        hours_open_per_day: z.number(),
+        kitchen_min: z.number(),
+        front_min: z.number(),
+        orders_per_labor_hour: z.number(),
+        manager_fte: z.number(),
+        seats_per_100sqft: z.number(),
+        default_sqft: z.number(),
+        base_turns: z.number(),
+        takeout_share: z.number(),
+      }),
+    ),
   }),
   /** v4 §2.1: the rent-ceiling constants (target occupancy by archetype, stress drop, lease term, equivalents). */
   rent_ceiling: z.object({

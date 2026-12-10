@@ -438,7 +438,7 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
   // ── Demand (Phase 2.4) ──────────────────────────────────────────────────
   const lunchTicket = Math.round(ticketIn * 0.75);
   const chineseShareOf = (ring: Ring) => ring.chinese_hh_share ?? county.chinese_hh_share ?? 0.1;
-  const huffRaw = computeHuff({
+  const huffInput = {
     site: siteLL,
     range_class: cu.range_class,
     competitors: huffCompetitorsOf(competitors),
@@ -448,14 +448,22 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     lunch: { jobs_walk10: walk10.jobs, ...lunchAudienceFor(cu, { chinese_share: chineseShareOf(primary), asian_job_share, concept_share: share.share, ticket_lunch: lunchTicket }) },
     // §4.3: the concept's own daypart table drives the split of the resident pool.
     dayparts: cu.dayparts,
-  });
+  };
+  const huffRaw = computeHuff(huffInput);
   // 审计 §3.2: rings the competitor sources never covered are not counted as captured demand.
-  const demandAlign = alignCaptureToCoverage(
-    huffRaw,
-    tradeArea.rings.map((r) => ({ id: r.id, radius_mi: r.radius_mi, area_sq_mi: r.area_sq_mi })),
-    competitors.pool_radius_mi ?? null,
-  );
+  const ringShapes = tradeArea.rings.map((r) => ({ id: r.id, radius_mi: r.radius_mi, area_sq_mi: r.area_sq_mi }));
+  const demandAlign = alignCaptureToCoverage(huffRaw, ringShapes, competitors.pool_radius_mi ?? null);
   const huff = demandAlign.huff;
+  // 审计整改 P0: the capture carries its band — the same model with the distance-decay
+  // exponent ±0.5, the parameter least supported by evidence, aligned to the same coverage.
+  const betaBase = huffRaw.huff.beta;
+  const bandValues = [betaBase - 0.5, betaBase + 0.5]
+    .filter((b) => b >= 0.5)
+    .map((b) => alignCaptureToCoverage(computeHuff({ ...huffInput, beta_override: b }), ringShapes, competitors.pool_radius_mi ?? null).huff.captured_monthly_usd)
+    .filter((v): v is number => v != null);
+  const captured_range_monthly_usd: [number, number] | null =
+    huff.captured_monthly_usd != null && bandValues.length ? [Math.round(Math.min(...bandValues, huff.captured_monthly_usd)), Math.round(Math.max(...bandValues, huff.captured_monthly_usd))] : null;
+  const captured_range_method = captured_range_monthly_usd ? `distance_decay_beta_${betaBase}±0.5` : null;
 
   // ── Input sanity (v4 §1.3) ──────────────────────────────────────────────
   // A rent or ticket that fails the plausibility check is NOT scored until the
@@ -738,6 +746,8 @@ export async function runReport360(raw: RawSiteInput, opts: Report360Options = {
     },
     demand: {
       captured_monthly_usd: huff.captured_monthly_usd,
+      captured_range_monthly_usd,
+      captured_range_method,
       captured_covers_day,
       lunch_usd: huff.lunch_usd,
       dinner_usd: huff.dinner_usd,

@@ -39,6 +39,7 @@ import {
 import { LOCALE_TAG, toLocale, type Locale } from '@/lib/i18n/locale';
 import { isUndecided, undecidedNote } from '@/lib/iq/conclusion/display';
 import type { Competitor, ReportModel } from '../model/schema';
+import { bindingViolations } from '../narrative/binding-guard';
 import { PAGES, conditionText, cuisineName, dimensionName, localizedField, plainText, segmentName, sensitivityName, templateNarrative, withheldNarrative, type PageId } from '../narrative/templates';
 import { SourceChips, type SourceKind } from './chips';
 import {
@@ -207,6 +208,8 @@ export function narrativeFor(model: ReportModel, pageId: PageId, lang: Locale = 
   if (n && typeof n.title === 'string' && n.title.trim() && typeof n.body === 'string') {
     if (narrativeLanguage(model) !== lang) return templateNarrative(model, pageId, lang);
     if (pageId === 'page_14' && LEGACY_SOURCES_NARRATIVE.test(`${n.title} ${n.body}`)) return templateNarrative(model, pageId, lang);
+    // 审计整改 P0: stored prose that binds a count to the wrong radius is replaced by the template (the model is the record).
+    if (bindingViolations(`${n.title} ${n.body}`, model, lang).length) return templateNarrative(model, pageId, lang);
     return n;
   }
   return templateNarrative(model, pageId, lang);
@@ -665,7 +668,9 @@ function Page2({ model, lang }: PageProps) {
   }
   if (conds[0]) valueLines.push(fill(S.pRent.valueCondition, { text: conditionText(conds[0], c.lang, isWithheld(m)) }));
   else if (risks[0]) valueLines.push(fill(S.pRent.valueRisk, { text: c.field(risks[0].risk_zh, risks[0].risk_en) }));
-  if (valueLines.length > 0) valueLines.push(fill(S.pRent.valuePrice, { price: `$${process.env.NEXT_PUBLIC_STRIPE_PRICE_USD?.trim() || '19'}` }));
+  // The price line prints only when the deployment states the price; a report sold at one price must not say another.
+  const price = process.env.NEXT_PUBLIC_STRIPE_PRICE_USD?.trim();
+  if (valueLines.length > 0 && price) valueLines.push(fill(S.pRent.valuePrice, { price: `$${price}` }));
   return (
     <PageShell c={c} model={m} pageId="page_2" chips={<SourceChips model={m} ids={['D2', 'D5', 'D6', 'D12']} model_labels={[S.p2.chipHuff, S.p2.chipBreakeven]} lang={c.lang} />}>
       <div className="summary-top">
@@ -999,7 +1004,7 @@ function Page6({ model, lang }: PageProps) {
               <tr>
                 <th>{S.p6.perResidents}</th>
                 <Cell num na={na}>{F.num(cc.density_per_10k_residents, 1)}</Cell>
-                <Cell na={na}>{S.p6.perResidentsNote}</Cell>
+                <Cell na={na}>{cc.counts.primary_ring != null ? fill(S.p6.perResidentsBasis, { n: F.int(cc.counts.primary_ring), ring: S.ring[model.trade_area.primary_ring].label, pop: F.int(ring(model, model.trade_area.primary_ring)?.pop) }) : S.p6.perResidentsNote}</Cell>
               </tr>
               <tr>
                 <th>{S.p6.perChinese}</th>
@@ -1340,7 +1345,9 @@ function Page8({ model, lang }: PageProps) {
               ? fill(S.p8.hardUnknown, { n: m.competitors.also_selling_unknown_count })
               : S.p8.hardNotRun
             : alsoSelling.length > 0
-              ? fill(S.p8.hardFalseAlso, { cuisine: conceptName, n: alsoSelling.length })
+              ? cnt.direct > 0
+                ? fill(S.p8.hardFalseAlsoWithDirect, { cuisine: conceptName, n: alsoSelling.length, direct: cnt.direct })
+                : fill(S.p8.hardFalseAlso, { cuisine: conceptName, n: alsoSelling.length })
               : fill(S.p8.hardFalseDirect, { cuisine: conceptName, n: cnt.direct })}
         {m.competitors.coverage_discount != null
           ? ` ${fill(S.p8.coverageDiscount, { factor: F.num(m.competitors.coverage_discount, 2), n: m.competitors.also_selling_unknown_count })}`
@@ -1452,6 +1459,12 @@ function Page9({ model, lang }: PageProps) {
                 <th>{S.p9.captured}</th>
                 <Cell num na={S.na}>{F.usd(d.captured_monthly_usd)}</Cell>
               </tr>
+              {d.captured_range_monthly_usd ? (
+                <tr>
+                  <th>{S.p9.capturedRange}</th>
+                  <Cell num na={S.na}>{`${F.usd(d.captured_range_monthly_usd[0])} – ${F.usd(d.captured_range_monthly_usd[1])}`}</Cell>
+                </tr>
+              ) : null}
               <tr>
                 <th>{S.p9.covers}</th>
                 <Cell num na={S.na}>{F.int(d.captured_covers_day)}</Cell>
@@ -1499,6 +1512,20 @@ function Page10({ model, lang }: PageProps) {
   const f = model.finance;
   const fc = f.fixed_cost;
   const base = f.scenarios.find((s) => s.id === 'base');
+  // 审计整改 P0: the labour line prints its staffing plan, never a bare number.
+  const ld = f.labor_detail;
+  const laborDetailText = ld
+    ? fill(S.p10.laborDetail, {
+        fte: F.num(ld.headcount_fte, 1),
+        kitchen: F.num(ld.positions.find((p) => p.role === 'kitchen')?.fte ?? 0, 1),
+        front: F.num(ld.positions.find((p) => p.role === 'front')?.fte ?? 0, 1),
+        manager: F.num(ld.positions.find((p) => p.role === 'manager')?.fte ?? 0, 1),
+        wage: F.int(ld.wage_usd_per_hour),
+        load: `${F.num(ld.load_factor, 2)}×`,
+        basis: ld.min_crew_bound ? fill(S.p10.laborBasisMin, { h: F.int(ld.hours_open_per_day) }) : fill(S.p10.laborBasisVolume, { orders: F.int(ld.orders_day), oplh: F.num(ld.orders_per_labor_hour, 1) }),
+        cap: ld.capped ? fill(S.p10.laborCapped, { cap: F.int(ld.fte_cap) }) : '',
+      })
+    : null;
   const costRows: Array<[string, string, number | null]> = [
     ['rent', S.p10.rent, fc.rent],
     ['labor', S.p10.labor, fc.labor],
@@ -1565,6 +1592,7 @@ function Page10({ model, lang }: PageProps) {
               )}
             </tbody>
           </table>
+          {laborDetailText ? <p className="table-note">{laborDetailText}</p> : null}
         </div>
         <div>
           <div className="key-row">

@@ -106,6 +106,107 @@ export function headcountFor(archetype: ArchetypeId): number {
   return getDefaults().cost_scale.concepts[archetype].headcount;
 }
 
+export interface StaffingPosition {
+  role: 'kitchen' | 'front' | 'manager';
+  fte: number;
+  hours_month: number;
+  hourly_usd: number;
+  monthly_usd: number;
+}
+
+export interface StaffingDetail {
+  archetype: ArchetypeId;
+  tier: CostTier;
+  /** Floor area the staffing was sized for (the customer's, else the archetype default). */
+  sqft: number;
+  sqft_source: 'user_input' | 'archetype_default';
+  seats: number;
+  hours_open_per_day: number;
+  days_open: number;
+  /** Expected orders a day at the archetype's base turns (dine-in + takeout), the volume the crew is sized for. */
+  orders_day: number;
+  orders_per_labor_hour: number;
+  /** Hours the minimum crew needs just to keep the doors open. */
+  min_crew_hours_month: number;
+  /** Hours the expected volume needs at the productivity benchmark. */
+  volume_hours_month: number;
+  /** True when the minimum crew, not the volume, set the staff hours. */
+  min_crew_bound: boolean;
+  /** True when the archetype's full-house headcount capped the result. */
+  capped: boolean;
+  fte_cap: number;
+  positions: StaffingPosition[];
+  hours_month: number;
+  headcount_fte: number;
+  wage_usd_per_hour: number;
+  load_factor: number;
+  monthly_usd: number;
+}
+
+/**
+ * 审计整改 P0 (2026-12-10): the labour line used to be the archetype's full-house
+ * headcount regardless of the store — a 51-seat neighbourhood restaurant doing
+ * 48 orders a day carried 12 FTE ($53,893 a month), 86 % of its non-rent fixed
+ * cost, and the verdict hung on it. Staff hours are now the larger of the
+ * minimum crew that keeps the doors open and the hours the expected volume
+ * needs at the archetype's productivity, plus a manager, capped at the
+ * archetype's full-house headcount. Both finance engines call this one function
+ * with the same inputs, so the web and the PDF print one labour figure.
+ */
+export function staffingFor(archetype: ArchetypeId, tier: CostTier, opts: { sqft: number | null; days_open: number; fte_cap?: number | null }): StaffingDetail {
+  const cs = getDefaults().cost_scale;
+  const p = cs.staffing[archetype] ?? cs.staffing.fast_casual;
+  const hours = cs.labor.hours_per_fte_month;
+  const wage = wageUsdPerHour(tier);
+  const load = cs.labor.load_factor;
+  const sqft = opts.sqft != null && opts.sqft > 0 ? opts.sqft : p.default_sqft;
+  const seats = Math.max(1, Math.round((sqft / 100) * p.seats_per_100sqft));
+  const covers_day = seats * p.base_turns;
+  const orders_day = Math.round((covers_day / (1 - Math.min(0.9, p.takeout_share))) * 10) / 10;
+  const min_crew_hours = (p.kitchen_min + p.front_min) * p.hours_open_per_day * opts.days_open;
+  const volume_hours = (orders_day * opts.days_open) / p.orders_per_labor_hour;
+  let staff_hours = Math.max(min_crew_hours, volume_hours);
+  const manager_hours = p.manager_fte * hours;
+  const fte_cap = opts.fte_cap != null && opts.fte_cap > 0 ? opts.fte_cap : cs.concepts[archetype].headcount;
+  let capped = false;
+  if ((staff_hours + manager_hours) / hours > fte_cap) {
+    capped = true;
+    staff_hours = Math.max(0, fte_cap * hours - manager_hours);
+  }
+  const kitchenShare = p.kitchen_min / (p.kitchen_min + p.front_min);
+  const pos = (role: StaffingPosition['role'], h: number): StaffingPosition => ({
+    role,
+    fte: Math.round((h / hours) * 10) / 10,
+    hours_month: Math.round(h),
+    hourly_usd: wage,
+    monthly_usd: Math.round(h * wage * load),
+  });
+  const positions = [pos('kitchen', staff_hours * kitchenShare), pos('front', staff_hours * (1 - kitchenShare)), pos('manager', manager_hours)].filter((x) => x.hours_month > 0);
+  const hours_month = Math.round(staff_hours + manager_hours);
+  return {
+    archetype,
+    tier,
+    sqft,
+    sqft_source: opts.sqft != null && opts.sqft > 0 ? 'user_input' : 'archetype_default',
+    seats,
+    hours_open_per_day: p.hours_open_per_day,
+    days_open: opts.days_open,
+    orders_day,
+    orders_per_labor_hour: p.orders_per_labor_hour,
+    min_crew_hours_month: Math.round(min_crew_hours),
+    volume_hours_month: Math.round(volume_hours),
+    min_crew_bound: min_crew_hours >= volume_hours,
+    capped,
+    fte_cap,
+    positions,
+    hours_month,
+    headcount_fte: Math.round((hours_month / hours) * 10) / 10,
+    wage_usd_per_hour: wage,
+    load_factor: load,
+    monthly_usd: Math.round(hours_month * wage * load),
+  };
+}
+
 export interface FixedCostScale {
   tier: CostTier;
   archetype: ArchetypeId;

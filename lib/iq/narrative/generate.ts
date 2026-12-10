@@ -17,6 +17,7 @@ import { getDefaults } from '../params';
 import { backfillValueModules } from '../engines/rent-ceiling';
 import { hasLlmKey } from './llm';
 import { numberGuard } from './number-guard';
+import { bindingViolations } from './binding-guard';
 import { PAGES, RISK_WORDING_RULE, localizedField, pageFragment, templateNarrative, type PageId } from './templates';
 
 export type NarrativeTier = 'page' | 'summary';
@@ -537,6 +538,13 @@ export async function generateNarratives(input: ReportModel, opts: GenerateNarra
       } catch (e) {
         lastReason = `guard_error:${e instanceof Error ? e.message : String(e)}`;
         break;
+      }
+      // 审计整改 P0: a count bound to the wrong radius ("0.5 英里内 29 家" for a 5-mile pool) is as wrong as a wrong number.
+      if (check.ok) {
+        const bound = bindingViolations(`${res.title} ${res.body}`, model, lang);
+        if (bound.length) {
+          check = { ...check, ok: false, reasons: [...check.reasons, `binding:${bound.map((b) => `${b.count}@${b.radius_mi}`).join(',')}`] };
+        }
       }
       if (check.ok) {
         const refs = [...new Set((Array.isArray(res.refs) ? res.refs : []).map((r) => normalizeRef(String(r))))];

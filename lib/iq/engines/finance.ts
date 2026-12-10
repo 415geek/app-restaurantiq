@@ -29,7 +29,7 @@
  * 10 %) and a "each +$1,000 of rent" sensitivity row.
  */
 import { getDefaults, cuisineById, type CuisineDef, type DaypartProfile } from '../params';
-import { archetypeIdFor, costTierFor, fixedCostScaleFor, headcountFor, laborMonthlyUsd, type ArchetypeId, type CostTier } from '../conclusion/cost-scale';
+import { archetypeIdFor, costTierFor, fixedCostScaleFor, headcountFor, staffingFor, type ArchetypeId, type CostTier } from '../conclusion/cost-scale';
 import type { ReportModel } from '../model/schema';
 
 export type FinanceScenario = ReportModel['finance']['scenarios'][number];
@@ -186,7 +186,10 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
 
   // §4.1 单一结论源: wages and the five non-rent fixed rows come from the ONE
   // `cost_scale` table (defaults.yaml) that the funnel engine reads as well.
-  const labor = laborMonthlyUsd(arch.headcount, tier);
+  // 审计整改 P0: the labour line is a staffing plan (minimum crew vs expected volume,
+  // capped at the archetype's full house), never a flat headcount — see staffingFor.
+  const staffing = staffingFor(arch.id, tier, { sqft, days_open: d.days_open_per_month, fte_cap: arch.headcount });
+  const labor = staffing.monthly_usd;
   const { utilities, insurance, pos, marketing, misc } = fixedCostScaleFor(input.cuisine, tier);
   // Excludes rent when none was provided (flagged by rent_excluded, never silently).
   const fixed_total = (rent ?? 0) + labor + utilities + insurance + pos + marketing + misc;
@@ -288,6 +291,7 @@ export function computeFinance(input: FinanceInput): ReportModel['finance'] {
   return {
     method: 'seats×turns 单一口径；保本 = 固定成本 ÷ 边际贡献率；安全线 = 保本 × ' + d.safety_multiplier,
     fixed_cost: { rent, labor, utilities, insurance, pos, marketing, misc, total: fixed_total },
+    labor_detail: staffing,
     rent_source,
     rent_excluded,
     max_rent_for_10pct_usd,

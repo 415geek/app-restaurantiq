@@ -62,6 +62,8 @@ export interface HuffInput {
    */
   dayparts?: Dayparts;
   ring_of_bg?: (geoid: string) => RingId | null;
+  /** 审计整改 P0: distance-decay sensitivity band — re-run with another β to bound the capture. */
+  beta_override?: number;
 }
 
 /**
@@ -132,7 +134,7 @@ function median(xs: number[]): number | null {
 export function computeHuff(input: HuffInput): HuffResult {
   const d = getDefaults();
   const alpha = d.huff.alpha;
-  const beta = d.huff.beta[input.range_class];
+  const beta = input.beta_override ?? d.huff.beta[input.range_class];
   const speed = d.huff.default_speed_mph;
 
   const l1 = input.competitors.filter((c) => c.layer === 'L1');
