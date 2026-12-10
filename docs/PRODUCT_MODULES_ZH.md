@@ -614,4 +614,5 @@
 - **改动**：`scripts/load_overture.py` 适配新的 taxonomy 结构，支持预下载的 DuckDB 扩展（`DUCKDB_EXTENSION_DIR`）与出站代理 / CA（`HTTPS_PROXY`、`SSL_CERT_FILE`），并固定匿名 S3 凭据，避免环境里无关的 `AWS_*` 变量干扰公共桶读取。本地验证：湾区 43,525 行，4.6 秒（餐厅、咖啡、烘焙、超市、银行、学校；营业 34,144 / 已关 2,360 / 未知 7,021）。LODES 加载器同样验证通过（旧金山县：扫描 201,108 个 block，保留 5,013 行，4 秒）。新增 `.github/workflows/data-refresh.yml`，用 GitHub 运行器按需与每月执行两项加载，密钥取自仓库 secrets `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`；缺少时报错停止、不写入。
 - **导入通道**（`POST /api/iq/ops?task=poi_import`，与其他 ops 任务同一密钥，请求体 `{rows}` 最多 2,000 行，`lib/iq/ops/poi-import.ts`）：加载器输出的 JSON 可以从任何能跑 DuckDB 但没有数据库密钥的机器推送；zod 校验，每 500 行一批 upsert，`first_seen` 与 `sub_cuisine*` 分类列永不覆盖。已有测试。
 - **2026-12-10 已在生产完成**：五县 LODES 2022（38,813 个 block）经 ops 路由加载；湾区 Overture 底图（43,525 个地点，2026-11-18.0 版）经导入通道加载。
+- **第三阶段分类器**（ops 任务 `classify_poi`，`lib/iq/ops/classify-poi.ts`）：表加载后 D5 仍为「部分」，因为没有任何一行带子菜系标签——逐份报告的管线只在内存里分类候选门店，结果随手丢弃。该任务用同一套确定性分类器（类目映射 → 名称关键词 → 中餐类目兜底）扫描某都会区所有未检查的行，把 `sub_cuisine` / 置信度 / 方法写回表，规则放不下的行标为 `none` 以便重跑时跳过；按预算运行、可续跑。刷新工作流在每次 Overture 加载后调用它。已有测试。
 - **运维步骤**：添加这两个仓库 secrets，让每月的「Data refresh」保持数据最新；在 Vercel 设置 `MAPBOX_TOKEN` 与 `CRON_SECRET`，等时圈与既有定时任务才能工作。

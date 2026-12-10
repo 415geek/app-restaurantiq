@@ -10,9 +10,10 @@ import { migrationsAvailable, runPendingMigrations, type MigrateResult } from '.
 import { loadLodes, parseCountyList, type LoadLodesResult } from './lodes-loader';
 import { refreshHubs, type RefreshHubsResult } from './refresh-hubs';
 import { snapshotReviews, type SnapshotReviewsResult } from './snapshot-reviews';
+import { classifyPoi, type ClassifyPoiResult } from './classify-poi';
 import { runSourceGapAgent, type SourceGapAgentResult } from './source-gap-agent';
 
-export const OPS_TASKS = ['migrate', 'hubs', 'snapshots', 'lodes', 'source_gaps'] as const;
+export const OPS_TASKS = ['migrate', 'hubs', 'snapshots', 'lodes', 'source_gaps', 'classify_poi'] as const;
 export type OpsTask = (typeof OPS_TASKS)[number];
 
 /** `source_gaps` joins an `all` run only when at least this much budget is left after lodes. */
@@ -96,6 +97,8 @@ export interface OpsRunners {
   lodes: (p: OpsParams, budgetMs: number, oneCounty: boolean) => Promise<LoadLodesResult>;
   /** Optional so older runner sets still type-check; `all` skips the task silently when absent. */
   source_gaps?: (p: OpsParams, budgetMs: number) => Promise<SourceGapAgentResult>;
+  /** Phase 3 classifier over iq_poi (sub-cuisine labels); on demand after an Overture load, never part of `all`. */
+  classify_poi?: (p: OpsParams, budgetMs: number) => Promise<ClassifyPoiResult>;
 }
 
 export function defaultRunners(log: OpsLog): OpsRunners {
@@ -120,6 +123,7 @@ export function defaultRunners(log: OpsLog): OpsRunners {
       }),
     source_gaps: (p, budgetMs) =>
       runSourceGapAgent({ metro: p.metro, dryRun: p.dryRun, budgetMs, maxReports: p.maxReports, maxSearches: p.maxSearches, log }),
+    classify_poi: (p, budgetMs) => classifyPoi({ metro: p.metro, dryRun: p.dryRun, budgetMs, log }),
   };
 }
 
@@ -191,6 +195,10 @@ export async function runOps(params: OpsParams, opts: RunOpsOptions): Promise<Op
         case 'source_gaps':
           if (!runners.source_gaps) throw new Error('source_gaps runner not configured');
           result = await runners.source_gaps(params, slice);
+          break;
+        case 'classify_poi':
+          if (!runners.classify_poi) throw new Error('classify_poi runner not configured');
+          result = await runners.classify_poi(params, slice);
           break;
       }
       const ok = taskOk(result);
