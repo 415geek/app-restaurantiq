@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { isOpsAuthorized } from '@/lib/iq/ops/auth';
 import { parseOpsParams, runOps } from '@/lib/iq/ops/run';
 import { ensureRuntimeConfig } from '@/lib/server/runtime-config';
+import { supabaseAdmin } from '@/lib/server/supabase-admin';
+import { importPoiRows } from '@/lib/iq/ops/poi-import';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -44,5 +46,24 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   await ensureRuntimeConfig();
+  // `poi_import`: rows from scripts/load_overture.py (run offline, where DuckDB can run) → iq_poi.
+  // Same secret as every other ops task; body is JSON {rows: [...]} of at most POI_IMPORT_MAX_ROWS.
+  if (new URL(req.url).searchParams.get('task') === 'poi_import') {
+    if (!isOpsAuthorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'body must be JSON {rows: [...]}' }, { status: 400 });
+    }
+    const sb = supabaseAdmin();
+    const result = await importPoiRows(body, {
+      upsert: async (rows) => {
+        const { error } = await sb.from('iq_poi').upsert(rows, { onConflict: 'id' });
+        return { error: error ? { message: error.message } : null };
+      },
+    });
+    return NextResponse.json(result, { status: result.ok ? 200 : result.error?.startsWith('body') ? 400 : 500 });
+  }
   return handle(req);
 }

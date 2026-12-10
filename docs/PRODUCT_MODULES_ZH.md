@@ -612,4 +612,6 @@
 - **原因**：2406 19th Ave 报告停在预检版（完整度 54 / 60），是因为三项批量加载从未在生产跑过：Overture 餐饮门店底图（D5，权重最大，单独补上即可过 60）、LODES 就业点（D3）、Mapbox 等时圈（D4，缺 token）。业主提供的参考方法论（OwlSight Location Intelligence 主提示 §3「官方优先、批量下载、缓存的开放数据，定期刷新」）正是代码已有的设计，缺的只是一个能跑它的地方。
 - **发现**：LODES 的 Vercel 周任务从未写入一行——`CRON_SECRET` 只存在于 `iq_settings` 表，Vercel 因而不附带 Authorization 头，ops 路由返回 401；Overture 加载器需要 DuckDB，在 Vercel 上跑不了，且 places 的 schema 已漂移（2026-11-18.0 版 `categories` 改为 `taxonomy` 结构体）。
 - **改动**：`scripts/load_overture.py` 适配新的 taxonomy 结构，支持预下载的 DuckDB 扩展（`DUCKDB_EXTENSION_DIR`）与出站代理 / CA（`HTTPS_PROXY`、`SSL_CERT_FILE`），并固定匿名 S3 凭据，避免环境里无关的 `AWS_*` 变量干扰公共桶读取。本地验证：湾区 43,525 行，4.6 秒（餐厅、咖啡、烘焙、超市、银行、学校；营业 34,144 / 已关 2,360 / 未知 7,021）。LODES 加载器同样验证通过（旧金山县：扫描 201,108 个 block，保留 5,013 行，4 秒）。新增 `.github/workflows/data-refresh.yml`，用 GitHub 运行器按需与每月执行两项加载，密钥取自仓库 secrets `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`；缺少时报错停止、不写入。
-- **运维步骤**：添加这两个仓库 secrets 并运行「Data refresh」；在 Vercel 设置 `MAPBOX_TOKEN` 与 `CRON_SECRET`，等时圈与既有定时任务才能工作；然后重新生成报告。
+- **导入通道**（`POST /api/iq/ops?task=poi_import`，与其他 ops 任务同一密钥，请求体 `{rows}` 最多 2,000 行，`lib/iq/ops/poi-import.ts`）：加载器输出的 JSON 可以从任何能跑 DuckDB 但没有数据库密钥的机器推送；zod 校验，每 500 行一批 upsert，`first_seen` 与 `sub_cuisine*` 分类列永不覆盖。已有测试。
+- **2026-12-10 已在生产完成**：五县 LODES 2022（38,813 个 block）经 ops 路由加载；湾区 Overture 底图（43,525 个地点，2026-11-18.0 版）经导入通道加载。
+- **运维步骤**：添加这两个仓库 secrets，让每月的「Data refresh」保持数据最新；在 Vercel 设置 `MAPBOX_TOKEN` 与 `CRON_SECRET`，等时圈与既有定时任务才能工作。
