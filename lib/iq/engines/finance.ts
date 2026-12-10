@@ -96,6 +96,8 @@ const ARCHETYPES: Record<string, ArchetypeBase> = {
   asian_other: { food_cost_pct: 0.32, paper_pct: 0.02, seats_per_100sqft: 2.3, default_sqft: 2_000, base_turns: 2.2 },
   western_other: { food_cost_pct: 0.32, paper_pct: 0.02, seats_per_100sqft: 2.2, default_sqft: 2_200, base_turns: 2.2 },
   mexican: { food_cost_pct: 0.3, paper_pct: 0.03, seats_per_100sqft: 2.5, default_sqft: 1_500, base_turns: 3.5 },
+  // Grab-and-go Japanese (onigiri / bento): a counter with a few seats, high turns, packaging-heavy.
+  onigiri: { food_cost_pct: 0.3, paper_pct: 0.05, seats_per_100sqft: 1.5, default_sqft: 800, base_turns: 8 },
   italian: { food_cost_pct: 0.3, paper_pct: 0.025, seats_per_100sqft: 2.2, default_sqft: 2_000, base_turns: 2.2 },
 };
 

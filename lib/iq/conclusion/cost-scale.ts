@@ -57,6 +57,7 @@ const SUBTYPE_ARCHETYPE: Record<string, ArchetypeId> = {
   italian: 'pizza',
   mexican: 'fast_casual',
   middle_eastern: 'fast_casual',
+  onigiri: 'coffee_bakery',
 };
 
 /**

@@ -385,6 +385,25 @@ cuisines:
       keywords: [Japanese restaurant, sushi, ramen, izakaya, 日料]
       types: [japanese_restaurant, sushi_restaurant, ramen_restaurant]
       substitutes: [Korean restaurant, Thai restaurant, Vietnamese restaurant, Asian fusion]
+  - id: onigiri
+    label_zh: 日式饭团 / 便当
+    label_en: Onigiri / Japanese rice balls
+    label_es: Onigiri / bolas de arroz japonesas
+    category: asian_other
+    audience: general
+    range_class: everyday
+    price_tier: "$"
+    ticket_in: 12
+    keywords: [日式饭团, 饭团专门店, 日式便当, 饭团, 飯糰, 御饭团, 御飯糰, おにぎり, Onigiri, Onigirazu, Omusubi, Musubi, Spam Musubi, Rice Ball, Rice Balls, Japanese Rice Ball, Onigiri Bento]
+    mappings: []
+    fte_default: 4
+    takeout_share: 0.8
+    daypart_profile: morning_afternoon
+    dayparts: { breakfast: 0.25, lunch: 0.45, afternoon: 0.2, dinner: 0.1 }
+    search:
+      keywords: [onigiri, 饭团, musubi, Japanese rice ball, bento]
+      types: [japanese_restaurant]
+      substitutes: [sushi, poke bowl, Japanese deli, bento box, 便当, Japanese bakery, Korean kimbap]
   - id: korean
     label_zh: 韩餐
     label_en: Korean

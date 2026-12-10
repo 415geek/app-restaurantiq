@@ -1042,6 +1042,19 @@ strong {
   height: 118pt;
   max-height: 118pt;
   overflow: hidden;
+  /* Painted after the blocks above it, on its own background, with a rule: a long brand-anchors note
+     can no longer show through its heading (Clement St, 2026-12-10). */
+  position: relative;
+  background: var(--bg);
+  margin-top: 6pt;
+  padding-top: 4pt;
+  border-top: 1px solid var(--rule);
+}
+.page[data-page-id='page_7'] .page-body > .table-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .p7-band .h2 {
   margin-top: 0;

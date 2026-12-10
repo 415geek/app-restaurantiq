@@ -15,7 +15,7 @@ test('parameter tables load and validate', () => {
   const cw = d.confidence_weights;
   assert.equal(Object.values(cw).reduce((a, b) => a + b, 0), 100);
   assert.equal(d.huff.beta.destination, 1.1);
-  assert.equal(getTaxonomy().cuisines.length, 36);
+  assert.equal(getTaxonomy().cuisines.length, 37);
   assert.equal(getHubs().hubs.length, 16);
 });
 
@@ -29,7 +29,7 @@ test('taxonomy §4.1: every legacy id survives, every category has subtypes, eve
   assert.deepEqual(Object.keys(byCat).sort(), [...CONCEPT_CATEGORIES].sort());
   assert.deepEqual(byCat.chinese_regional, ['cantonese', 'sichuan', 'hunan', 'dongbei', 'shanghai', 'taiwanese', 'yunnan_guizhou', 'xinjiang', 'chaoshan', 'other_chinese']);
   assert.deepEqual(byCat.chinese_format, ['hk_cafe', 'dim_sum', 'hot_pot', 'skewers', 'noodles', 'mala_tang', 'roast', 'chinese_fast']);
-  assert.deepEqual(byCat.asian_other, ['japanese', 'korean', 'vietnamese', 'thai', 'malaysian']);
+  assert.deepEqual(byCat.asian_other, ['japanese', 'onigiri', 'korean', 'vietnamese', 'thai', 'malaysian']);
   assert.deepEqual(byCat.bakery_dessert, ['egg_tart', 'dessert', 'cake', 'ice_cream', 'bakery', 'pastry']);
   assert.deepEqual(byCat.beverage, ['boba', 'coffee', 'juice']);
   assert.deepEqual(byCat.western_other, ['american', 'italian', 'mexican', 'middle_eastern']);
