@@ -120,16 +120,40 @@ def connect_duckdb(threads: int):
         raise SystemExit("[load_overture] `pip install duckdb` is required") from exc
     con = duckdb.connect()
     con.execute(f"SET threads TO {int(threads)}")
-    con.execute("INSTALL httpfs; LOAD httpfs;")
+    # Behind an egress proxy (CI runners, sandboxes) DuckDB's extension installer
+    # cannot reach extensions.duckdb.org over plain HTTP; DUCKDB_EXTENSION_DIR may
+    # point at pre-downloaded `<name>.duckdb_extension` files instead.
+    ext_dir = os.environ.get("DUCKDB_EXTENSION_DIR", "").strip()
+
+    def install(name: str) -> None:
+        local = Path(ext_dir) / f"{name}.duckdb_extension" if ext_dir else None
+        if local and local.exists():
+            con.execute(f"INSTALL '{local}'; LOAD {name};")
+        else:
+            con.execute(f"INSTALL {name}; LOAD {name};")
+
+    install("httpfs")
+    # Proxy + CA for the S3 reads (HTTPS_PROXY / SSL_CERT_FILE as curl reads them).
+    proxy = (os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or "").strip()
+    if proxy:
+        con.execute(f"SET http_proxy='{proxy.replace('http://', '').replace('https://', '')}'")
+    ca = (os.environ.get("SSL_CERT_FILE") or os.environ.get("AWS_CA_BUNDLE") or "").strip()
+    if ca and Path(ca).exists():
+        con.execute(f"SET ca_cert_file='{ca}'")
     # Public bucket: anonymous access, region pinned so the S3 SDK does not probe.
+    # An explicit empty-key secret stops DuckDB from picking up unrelated AWS_* env vars.
     con.execute("SET s3_region='us-west-2';")
+    try:
+        con.execute("CREATE OR REPLACE SECRET overture_anon (TYPE s3, KEY_ID '', SECRET '', REGION 'us-west-2')")
+    except Exception:  # noqa: BLE001 — older DuckDB without the secret manager
+        pass
     try:
         con.execute("SET s3_use_ssl=true;")
     except Exception:  # noqa: BLE001 — setting name varies by version
         pass
     spatial = True
     try:
-        con.execute("INSTALL spatial; LOAD spatial;")
+        install("spatial")
     except Exception as exc:  # noqa: BLE001
         spatial = False
         print(f"[load_overture] spatial extension unavailable ({exc}); using bbox for coordinates", file=sys.stderr)
@@ -155,17 +179,25 @@ def build_query(source: str, cols: dict[str, str], bbox: dict[str, float], spati
 
     name_expr = "names.primary" if has("names") else "NULL"
     common_expr = "to_json(names.common)" if has("names") else "NULL"
-    cat_primary = "categories.primary" if has("categories") else "NULL"
-    cat_alt = "categories.alternate" if has("categories") else "NULL"
-    # `taxonomy` replaces `categories` in newer schemas (a list of slugs, most specific last).
-    taxonomy_expr = "taxonomy" if has("taxonomy") else "NULL"
+    # Schema drift across releases:
+    #   ≤ 2025: `categories` STRUCT(primary, alternate[])
+    #   2026-11-18: `taxonomy` STRUCT(primary, hierarchy[], alternates[]) (+ `basic_category`), no `categories`
+    #   some interim releases: `taxonomy` as a plain list of slugs (most specific last)
+    taxonomy_is_struct = has("taxonomy") and "STRUCT" in cols["taxonomy"].upper()
+    if has("categories"):
+        cat_primary, cat_alt = "categories.primary", "categories.alternate"
+    elif taxonomy_is_struct:
+        cat_primary, cat_alt = "taxonomy.primary", "taxonomy.alternates"
+    else:
+        cat_primary, cat_alt = ("list_last(taxonomy)" if has("taxonomy") else "NULL"), "NULL"
+    taxonomy_expr = "taxonomy.hierarchy" if taxonomy_is_struct else "taxonomy" if has("taxonomy") else "NULL"
     status_expr = "operating_status" if has("operating_status") else "NULL"
     confidence_expr = "confidence" if has("confidence") else "NULL"
     brand_expr = "brand.names.primary" if has("brand") else "NULL"
     address_expr = "addresses[1].freeform" if has("addresses") else "NULL"
     sources_expr = "to_json(sources)" if has("sources") else "NULL"
 
-    cat_filter_col = cat_primary if has("categories") else "list_last(taxonomy)" if has("taxonomy") else None
+    cat_filter_col = cat_primary if (has("categories") or has("taxonomy")) else None
     if cat_filter_col is None:
         raise SystemExit("[load_overture] parquet has neither `categories` nor `taxonomy`; cannot filter")
     like_clauses = " OR ".join(f"{cat_filter_col} LIKE '{pat}'" for pat in CATEGORY_PATTERNS)

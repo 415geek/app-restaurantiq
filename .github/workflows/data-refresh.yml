@@ -1,0 +1,109 @@
+name: Data refresh (Overture POI + LODES jobs)
+
+# The batch-loaded open-data layer behind the 360° report (审计 Phase 02 follow-up):
+#   - Overture Maps Places for one metro → Supabase iq_poi (D5, the competitor base map)
+#   - LEHD LODES v8 workplace jobs for the Bay Area counties → iq_lodes_wac (D3, daytime population)
+# Both are bulk files read once and cached in the database, not per-report API calls.
+# The Vercel cron for LODES runs inside a serverless budget and has never completed;
+# this runner has the time and the memory. Overture needs DuckDB, which Vercel cannot run.
+#
+# Secrets (repository → Settings → Secrets and variables → Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+# Without them the jobs stop with a clear message and write nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      metro:
+        description: 'Metro id (lib/iq/params/hubs.yaml)'
+        default: 'sf-bay'
+        required: true
+      release:
+        description: 'Overture release tag, e.g. 2026-11-18.0 (blank = latest in the bucket)'
+        default: ''
+        required: false
+      lodes_year:
+        description: 'LODES vintage'
+        default: '2022'
+        required: true
+      lodes_counties:
+        description: 'County FIPS list'
+        default: '06081,06075,06085,06001,06013'
+        required: true
+      dry_run:
+        description: 'Dry run (count only, write nothing)'
+        type: boolean
+        default: false
+  schedule:
+    # Overture publishes monthly; LODES yearly. One run on the 3rd of each month, 06:17 UTC.
+    - cron: '17 6 3 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  overture:
+    name: Overture places → iq_poi
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          if [ "${{ inputs.dry_run }}" != "true" ] && { [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; }; then
+            echo "::error::SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not set as repository secrets; nothing written."
+            exit 2
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install DuckDB
+        run: python -m pip install --quiet duckdb pyyaml
+      - name: Resolve Overture release
+        id: rel
+        run: |
+          REL="${{ inputs.release }}"
+          if [ -z "$REL" ]; then
+            REL=$(curl -sS "https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/" \
+              | grep -o '<Prefix>release/[^<]*</Prefix>' | sed -E 's#<Prefix>release/([^/]+)/</Prefix>#\1#' | sort | tail -1)
+          fi
+          echo "release=$REL" >> "$GITHUB_OUTPUT"
+          echo "Overture release: $REL"
+      - name: Load
+        run: |
+          ARGS="--metro ${{ inputs.metro || 'sf-bay' }} --release ${{ steps.rel.outputs.release }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          python scripts/load_overture.py $ARGS
+
+  lodes:
+    name: LODES jobs → iq_lodes_wac
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          if [ "${{ inputs.dry_run }}" != "true" ] && { [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; }; then
+            echo "::error::SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not set as repository secrets; nothing written."
+            exit 2
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Load
+        run: |
+          ARGS="--state ca --year ${{ inputs.lodes_year || '2022' }} --counties ${{ inputs.lodes_counties || '06081,06075,06085,06001,06013' }} --force"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          npx tsx scripts/load-lodes.ts $ARGS

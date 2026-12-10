@@ -607,3 +607,9 @@
 - **工具**（不需要启动 Next 服务）：`scripts/print-layout-render.ts` 把夹具模型渲染成带 `print.css` 与自托管字体的独立 HTML；`scripts/print-layout-measure.mjs` 逐页逐语言测量正文距页尾的余量，并按生产参数输出 PDF；`scripts/pdf-text-overlap.py` 检出 PDF 中文字框相交的行（对生产 PDF 同样可跑）。夹具 `qa/fixtures/report_model_19thave_phase02.json` 是审计模型注入 PHASE 02 字段后的版本。
 - **改动**：暂不发布的版本在摘要页不画保本线图、每栏只列两项；稳健性页在每格都是「受完整度封顶」时不印临界值表；签约前核查把无金额风险放到租约文件一栏之下，超过三条时省去「为何算不出金额」从句，90 天计划改为两栏列表而非画出的时间轴；方法页去掉逐行相同的抓取日期（统一写在数据说明行），免责声明不再重复预检原因；结论页只列前四项缺失输入并给出计数；封面示意图高度限制为静态缩略图高度；集聚曲线保留宽度但限制高度；西班牙文在最密的几页再缩一档。合并重复的预检原因（完整性守卫复述来源失败）；「评分类指标标」、座位/面积缺失说明、业态未确认降级项与新商户登记风险在英西版本都有译文，不再夹带中文；带租金上限的签约条件重新可译为西班牙文。
 - **结果**：中文 18 页文字零重叠；英文、西班牙文仅剩摘要页与结论页上一个换行的关键数字小标签。
+
+## 数据底座：报告背后的批量加载，放到能跑的地方（2026-12-10）
+- **原因**：2406 19th Ave 报告停在预检版（完整度 54 / 60），是因为三项批量加载从未在生产跑过：Overture 餐饮门店底图（D5，权重最大，单独补上即可过 60）、LODES 就业点（D3）、Mapbox 等时圈（D4，缺 token）。业主提供的参考方法论（OwlSight Location Intelligence 主提示 §3「官方优先、批量下载、缓存的开放数据，定期刷新」）正是代码已有的设计，缺的只是一个能跑它的地方。
+- **发现**：LODES 的 Vercel 周任务从未写入一行——`CRON_SECRET` 只存在于 `iq_settings` 表，Vercel 因而不附带 Authorization 头，ops 路由返回 401；Overture 加载器需要 DuckDB，在 Vercel 上跑不了，且 places 的 schema 已漂移（2026-11-18.0 版 `categories` 改为 `taxonomy` 结构体）。
+- **改动**：`scripts/load_overture.py` 适配新的 taxonomy 结构，支持预下载的 DuckDB 扩展（`DUCKDB_EXTENSION_DIR`）与出站代理 / CA（`HTTPS_PROXY`、`SSL_CERT_FILE`），并固定匿名 S3 凭据，避免环境里无关的 `AWS_*` 变量干扰公共桶读取。本地验证：湾区 43,525 行，4.6 秒（餐厅、咖啡、烘焙、超市、银行、学校；营业 34,144 / 已关 2,360 / 未知 7,021）。LODES 加载器同样验证通过（旧金山县：扫描 201,108 个 block，保留 5,013 行，4 秒）。新增 `.github/workflows/data-refresh.yml`，用 GitHub 运行器按需与每月执行两项加载，密钥取自仓库 secrets `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`；缺少时报错停止、不写入。
+- **运维步骤**：添加这两个仓库 secrets 并运行「Data refresh」；在 Vercel 设置 `MAPBOX_TOKEN` 与 `CRON_SECRET`，等时圈与既有定时任务才能工作；然后重新生成报告。
