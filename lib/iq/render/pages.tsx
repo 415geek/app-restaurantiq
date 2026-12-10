@@ -1298,7 +1298,8 @@ function Page8({ model, lang }: PageProps) {
   const gap = m.competitors.category_gap;
   const alsoSelling = m.competitors.also_selling;
   // §4.6 (P1-d): the "who else sells it" table collapses when more than half its evidence is missing…
-  const alsoRows = collapseIfSparse(alsoSelling.slice(0, 6), (a) => [a.name, a.distance_mi, a.evidence]);
+  // Five rows: the sixth sat on the closing paragraph of the Chinese paid edition (19th Ave, 2026-12-10).
+  const alsoRows = collapseIfSparse(alsoSelling.slice(0, 5), (a) => [a.name, a.distance_mi, a.evidence]);
   // …and the alternatives ranking expands from the top 3 to the top 8 to carry the page when it does,
   // instead of leaving the bottom half of the page white (the full ranking is already computed).
   const alts = m.score.alternatives.filter((a) => a.cuisine !== m.input.cuisine).slice(0, alsoRows.length > 0 ? 3 : 8);
