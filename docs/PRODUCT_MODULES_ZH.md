@@ -630,3 +630,8 @@
 - **改动**：新增业态 `onigiri`（类目 asian_other、大众客群、日常型、客单 $12、外带 80%、早市/午市时段、4 FTE、成本原型 `coffee_bakery`、独立检索画像：onigiri / 饭团 / musubi / rice ball / bento；替代：寿司、poke、便当、日式熟食、紫菜包饭），关键词长度足以压过「日式」/「Japanese」（日式饭团、饭团专门店、日式便当、Onigiri、Musubi、Japanese Rice Ball 等）。财务原型新增 `onigiri` 行（食材 30%、包材 5%、每百平方英尺 1.5 座、默认 800 平方英尺、翻台 8）。分类表测试更新为 37 个业态。
 - **Clement St 结果**：直接竞品 15 家 + 同品类 111 家，客单 $12，4 FTE（$17,964），不含租金保本线 $42,054，捕获需求 $48,495（区间 $44,400–$52,506），有条件可做 67.9 分。已知限制：第一层文本检索命中「onigiri」时，会把只是提到饭团的泛日料店也提升为直接竞品；中餐业态用的「评论证据 → 兼售」拆分尚未应用到小众非中餐业态。
 - **竞品页**：对标带以自身背景加分隔线绘制，品牌锚点说明限两行，长说明不再透进对标带标题。
+
+## 直接竞品：定义了另一个业态的门店类型不够格（2026-12-15）
+- **原因**：1115 Clement St 日式饭团报告里，直接竞品混入了 Moku Yakitori-Ya、Jin Pot Shabu House、Kabuto 等日料店。`onigiri` 用 `japanese_restaurant` 类型检索，而任何带有该业态匹配类型的第一层检索命中都会被提升为直接竞品——但 `japanese_restaurant` 是定义 `japanese`（日料）业态的映射，与饭团无关。
+- **规则**（`lib/iq/data/search-profile.ts`）：属于另一个业态映射的门店类型，不再作为本业态的第一层匹配类型（仍用于检索）。第一层需要店名带本业态关键词（onigiri / musubi / 饭团 / bento 等）或已被分类为本业态。业态自己的映射类型始终保留。37 个业态里只有 `onigiri` 借用了别人的类型，其他业态不受影响。
+- **测试**：`competitor.test.ts`——饭团画像保留 `japanese_restaurant` 作为检索类型但不作匹配类型；六个 `japanese_restaurant` 命中中只有 Bento Peak、Onigiri Kororin、Musubi Kai 被提升。全套 424 / 424。

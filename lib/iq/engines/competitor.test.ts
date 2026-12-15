@@ -164,6 +164,27 @@ test('§4.2 egg tart: Layer-1 rule = query hit + name / type match; Tartine & Bo
   assert.equal(merged.find((m) => m.id === 'ds')!.sub_cuisine, 'dim_sum');
 });
 
+test('§4.2 onigiri: a type that defines another concept (japanese_restaurant → japanese) never makes a direct competitor on its own (1115 Clement St)', () => {
+  const p = conceptSearchProfile('onigiri');
+  assert.deepEqual(p.types, ['japanese_restaurant'], 'the type still drives the search');
+  assert.deepEqual(p.match_types, [], 'but it is not a Layer-1 match type: it is the japanese concept');
+  assert.ok(conceptSearchProfile('japanese').match_types.includes('japanese_restaurant'), 'the owning concept keeps its own type');
+  const jr = ['japanese_restaurant', 'restaurant', 'food'];
+  const hits = [
+    gpoi('mk', 'Moku Yakitori-Ya', 37.7828, -122.4712, jr, 167, ['direct']),
+    gpoi('jp', 'Jin Pot Shabu House', 37.7826, -122.4689, jr, 189, ['direct']),
+    gpoi('kb', 'Kabuto Restaurant', 37.7829, -122.4655, jr, 337, ['direct']),
+    gpoi('bp', 'Bento Peak', 37.7832, -122.4718, jr, 97, ['direct']),
+    gpoi('ok', 'Onigiri Kororin', 37.7835, -122.4701, jr, 220, ['direct']),
+    gpoi('mu', 'Musubi Kai', 37.7841, -122.4688, ['hawaiian_restaurant', 'restaurant'], 140, ['direct']),
+  ];
+  const merged = dedupeCandidates(clement, hits);
+  assert.equal(promoteDirectLayerHits(merged, 'onigiri'), 3, 'only the names that carry onigiri / musubi / bento keywords');
+  const promoted = merged.filter((m) => m.sub_cuisine === 'onigiri').map((m) => m.name).sort();
+  assert.deepEqual(promoted, ['Bento Peak', 'Musubi Kai', 'Onigiri Kororin']);
+  for (const id of ['mk', 'jp', 'kb']) assert.equal(isLayer1(merged.find((m) => m.id === id)!, p, true), false, `${id}: a Japanese restaurant is not a direct onigiri competitor`);
+});
+
 test('§4.2 void guard: Layer 1 = 0 is a finding only after both radii (800 / 1600) were searched', () => {
   const base = { site: clement, cuisine: 'egg_tart', candidates: [...eateries, SAFEWAY], rings: cRings, walk10: cWalk10, drive10: cDrive10, metro_sub_cuisine_total: null, hub_median_density_per_10k_chinese: null, traffic: {}, ticket_in: 10, target_price_level: 1 };
   const both = computeCompetitors({ ...base, l1_query: L1_QUERY });

@@ -124,7 +124,14 @@ export function conceptSearchProfile(idOrDef: string | CuisineDef): ConceptSearc
   const keywords = [...new Set([...(s?.keywords ?? []), ...c.keywords].map((k) => k.trim()).filter(Boolean))];
   const rawTypes = s?.types?.length ? s.types : chinese ? ['chinese_restaurant'] : ['restaurant'];
   const types = [...new Set(rawTypes.map((x) => x.toLowerCase()).filter((x) => TABLE_A_FOOD_TYPES.has(x)))];
-  const match_types = [...new Set([...rawTypes, ...c.mappings].map((x) => x.toLowerCase()).filter((x) => x && !GENERIC_PLACE_TYPES.has(x)))];
+  // A place type that DEFINES another concept (it is in that concept's `mappings`) cannot by itself make a
+  // record a direct competitor here: `onigiri` searches `japanese_restaurant`, which is the `japanese`
+  // concept, so every yakitori / shabu / sushi bar the query returned was promoted to a direct onigiri
+  // competitor (1115 Clement St, 2026-12-10). Such a type still drives the search; Layer 1 then needs the
+  // concept's own keywords in the name. Types this concept maps itself are always kept.
+  const ownMappings = new Set(c.mappings.map((x) => x.toLowerCase()));
+  const ownedElsewhere = new Set(t.cuisines.filter((x) => x.id !== c.id).flatMap((x) => x.mappings.map((m) => m.toLowerCase())));
+  const match_types = [...new Set([...rawTypes, ...c.mappings].map((x) => x.toLowerCase()).filter((x) => x && !GENERIC_PLACE_TYPES.has(x) && (ownMappings.has(x) || !ownedElsewhere.has(x))))];
   const substitutes = s ? s.substitutes : chinese ? ['chinese'] : [];
   const substitute_types: string[] = [];
   const substitute_terms: string[] = [];
