@@ -37,7 +37,7 @@ test('(a) llm: null → all 17 pages are templates and every template passes Num
   const { narrative, stats } = await base(m, null);
   assert.equal(PAGES.length, 17);
   assert.equal(Object.keys(narrative).length, 17);
-  assert.deepEqual(stats, { llm_pages: 0, template_pages: 17, regenerated: 0, guard_failures: [] });
+  assert.deepEqual(stats, { llm_pages: 0, template_pages: 17, regenerated: 0, guard_failures: [], deadline_pages: 0 });
   for (const p of PAGES) {
     const n = narrative[p.id];
     const t = templateNarrative(m, p.id);
@@ -299,4 +299,25 @@ test('english mode falls back to English templates and copies text_en conditions
   assert.ok(!/[一-鿿]/.test(Object.values(narrative).map((x) => `${x.title} ${x.body}`).join(' ')));
   assert.deepEqual(conditionTexts(m, 'en'), m.score.conditions.map((c) => c.text_en));
   assert.equal(narrativeForPage(m, 'page_3', 'en').title, templateNarrative(m, 'page_3', 'en').title);
+});
+
+test('deadline: pages that cannot finish before the invocation deadline get template prose, and the pass returns instead of being killed', async () => {
+  const m = load();
+  let calls = 0;
+  // Each model call takes 60 ms; the deadline leaves room for none once the first wave is in flight.
+  const slow: NarrativeLlm = async ({ pageId }) => {
+    calls++;
+    await new Promise((r) => setTimeout(r, 60));
+    return validFor(m, pageId);
+  };
+  const t0 = Date.now();
+  const past = await base(m, slow, { deadlineAt: t0 - 1 });
+  assert.equal(calls, 0, 'a deadline already passed makes no model call');
+  assert.equal(past.stats.deadline_pages, PAGES.length);
+  assert.equal(past.stats.template_pages, PAGES.length);
+  assert.ok(Object.values(past.narrative).every((n) => (n.guard ?? '').startsWith('template_fallback:deadline')));
+
+  const open = await base(m, slow, { deadlineAt: Date.now() + 60_000 });
+  assert.equal(open.stats.deadline_pages, 0, 'a distant deadline changes nothing');
+  assert.ok(Date.now() - t0 < 30_000);
 });

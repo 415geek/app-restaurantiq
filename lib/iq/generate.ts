@@ -102,7 +102,7 @@ export async function generateReport360(
  */
 export async function generateReport360Narratives(
   reportId: string,
-  opts: { ctx?: FetchContext; pass?: 'llm' | 'llm-pro'; evidence?: string | null } = {},
+  opts: { ctx?: FetchContext; pass?: 'llm' | 'llm-pro'; evidence?: string | null; deadlineAt?: number } = {},
 ): Promise<{ model: ReportModel; persisted: boolean; changed: boolean } | null> {
   const row = await iqGetReport(reportId);
   if (!row?.report_model_json) return null;
@@ -115,13 +115,14 @@ export async function generateReport360Narratives(
   const ctx = opts.ctx ?? createFetchContext({ budgetMs: 120_000 });
   const language = toLocale(row.language, model.meta.language);
   const before = JSON.stringify(model.narrative ?? {});
-  const { narrative, stats } = await generateNarratives(model, { cost: ctx.cost, env: ctx.env, language, evidence: opts.evidence ?? null });
+  const { narrative, stats } = await generateNarratives(model, { cost: ctx.cost, env: ctx.env, language, evidence: opts.evidence ?? null, deadlineAt: opts.deadlineAt });
   // v4 §1.5: a pass that changed nothing is reported as such, never as an upgrade.
   const changed = JSON.stringify(narrative) !== before;
   model.narrative = narrative;
   model.meta.language = language;
   model.meta.narrative_language = language;
-  model.meta.narrative_pass = opts.pass ?? 'llm';
+  // Pages cut off by the deadline keep template prose; the pass is then not 'llm' and a later POST finishes it.
+  model.meta.narrative_pass = stats.deadline_pages > 0 ? 'template' : (opts.pass ?? 'llm');
   ctx.log(`[iq360] narrative-only: llm=${stats.llm_pages} template=${stats.template_pages} regen=${stats.regenerated}`);
   const { narrative: n, ...rest } = model;
   let persisted = false;

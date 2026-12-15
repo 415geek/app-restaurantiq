@@ -39,7 +39,8 @@ export interface GuardFailure {
 
 export interface GenerateNarrativesResult {
   narrative: ReportModel['narrative'];
-  stats: { llm_pages: number; template_pages: number; regenerated: number; guard_failures: GuardFailure[] };
+  /** deadline_pages: pages that got template prose because the invocation deadline was near. */
+  stats: { llm_pages: number; template_pages: number; regenerated: number; guard_failures: GuardFailure[]; deadline_pages: number };
 }
 
 export interface GenerateNarrativesOptions {
@@ -52,6 +53,12 @@ export interface GenerateNarrativesOptions {
   timeoutMs?: number;
   /** Pool size for page-tier calls (default 4). */
   concurrency?: number;
+  /**
+   * Epoch ms by which the pass must hand back (serverless invocation limit minus the
+   * persist). A page whose model call could not finish before it gets its template
+   * prose instead, so the pass returns — and saves — rather than being killed mid-way.
+   */
+  deadlineAt?: number;
   /**
    * v4 §1.5: the professional pass's visible increment. A digest of the deep /
    * web research and competitor insights the enrich stage gathered, appended to
@@ -494,15 +501,17 @@ export async function generateNarratives(input: ReportModel, opts: GenerateNarra
   const conditions = conditionTexts(model, lang);
 
   const narrative: ReportModel['narrative'] = {};
-  const stats: GenerateNarrativesResult['stats'] = { llm_pages: 0, template_pages: 0, regenerated: 0, guard_failures: [] };
+  const stats: GenerateNarrativesResult['stats'] = { llm_pages: 0, template_pages: 0, regenerated: 0, guard_failures: [], deadline_pages: 0 };
 
   const fallback = (pageId: PageId, reason: string) => {
     narrative[pageId] = { ...templateNarrative(model, pageId, lang), guard: `template_fallback:${reason.slice(0, 200)}` };
     stats.template_pages += 1;
+    if (reason === 'deadline') stats.deadline_pages += 1;
   };
 
   const generatePage = async (pageId: PageId): Promise<void> => {
     if (!llm) return fallback(pageId, 'no_llm');
+    if (opts.deadlineAt != null && Date.now() + 5_000 > opts.deadlineAt) return fallback(pageId, 'deadline');
     let fragment: Record<string, unknown>;
     let prompts: ReturnType<typeof buildNarrativePrompts>;
     try {
@@ -523,7 +532,12 @@ export async function generateNarratives(input: ReportModel, opts: GenerateNarra
       let res: NarrativeLlmResult | null;
       try {
         opts.cost.add('llm', tier === 'summary' ? NARRATIVE_COST_SUMMARY_USD : NARRATIVE_COST_PAGE_USD, `narrative page_${pageN}${attempt ? ' regen' : ''}`);
-        res = await withTimeout(Promise.resolve(llm({ pageId, system, user: userPrompt, tier })), timeoutMs);
+        const left = opts.deadlineAt != null ? opts.deadlineAt - Date.now() : timeoutMs;
+        if (opts.deadlineAt != null && left < 5_000) {
+          lastReason = 'deadline';
+          break;
+        }
+        res = await withTimeout(Promise.resolve(llm({ pageId, system, user: userPrompt, tier })), Math.min(timeoutMs, left));
       } catch (e) {
         lastReason = `llm_error:${e instanceof Error ? e.message : String(e)}`;
         break;

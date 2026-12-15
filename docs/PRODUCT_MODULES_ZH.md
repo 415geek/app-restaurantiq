@@ -635,3 +635,8 @@
 - **原因**：1115 Clement St 日式饭团报告里，直接竞品混入了 Moku Yakitori-Ya、Jin Pot Shabu House、Kabuto 等日料店。`onigiri` 用 `japanese_restaurant` 类型检索，而任何带有该业态匹配类型的第一层检索命中都会被提升为直接竞品——但 `japanese_restaurant` 是定义 `japanese`（日料）业态的映射，与饭团无关。
 - **规则**（`lib/iq/data/search-profile.ts`）：属于另一个业态映射的门店类型，不再作为本业态的第一层匹配类型（仍用于检索）。第一层需要店名带本业态关键词（onigiri / musubi / 饭团 / bento 等）或已被分类为本业态。业态自己的映射类型始终保留。37 个业态里只有 `onigiri` 借用了别人的类型，其他业态不受影响。
 - **测试**：`competitor.test.ts`——饭团画像保留 `japanese_restaurant` 作为检索类型但不作匹配类型；六个 `japanese_restaurant` 命中中只有 Bento Peak、Onigiri Kororin、Musubi Kai 被提升。全套 424 / 424。
+
+## 强制重新生成不再在 300 秒上限处整轮丢失（2026-12-15）
+- **事故**：重新生成 1115 Clement St 日式饭团报告时接口返回 202，但什么都没保存；Vercel 在 300 秒处终止了函数。已存的耗时说明了原因：Clement St 的确定性核心只要 46–48 秒，而 2406 19th Ave 的一次完整强制生成用了 285 秒，几乎全花在 17 页由模型撰写的叙述上。强制路径在同一次调用里先跑核心再跑叙述，最后才保存。
+- **改动**（`app/api/iq/report360/[id]/route.ts`）：强制重新生成改为与付费流程同样的顺序——先用模板文字跑完核心并立即保存；只有本次调用还剩至少 150 秒时才开始叙述阶段，否则留给之后一次非强制 POST（状态接口新增 `narrative_pass` 字段）。叙述阶段（`generateNarratives`）接受 `deadlineAt`：来不及在截止前完成的页面直接用模板文字，阶段按时返回并保存，存储的标记保持 `template`，下一次 POST 会补完。两条路由路径都设在上限前 25 秒截止。
+- **测试**：`generate.test.ts`——截止时间已过则不调用模型、全部页面用模板；截止时间很远则不受影响。全套 425 / 425。
